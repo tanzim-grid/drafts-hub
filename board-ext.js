@@ -1,5 +1,5 @@
 /* Drafts Hub board extras for direct board links: DoT cards, + Add more slots, DoT self-rating, Approved bar, 7-day tabs, undo, cloud sync.
-   Version 0cd2da1812 built 2026-12-04 08:00Z from the hub source. No secrets in this file: the cloud client config
+   Version 9eabfd2bde built 2026-12-04 09:11Z from the hub source. No secrets in this file: the cloud client config
    is read from the board page itself at runtime. If this file fails to load or throws, the board works exactly as before. */
 (function () {
   try {
@@ -9,7 +9,7 @@
     if (!id) return;
     try { if (window.top !== window && /^\/drafts-hub(\/|$)/.test(window.top.location.pathname)) return; } catch (eTop) {}   // inside the hub: the hub applies the same extras itself
     try { if (window.top !== window && /hub-snap/.test(location.hash)) return; } catch (eSnap) {}   // hidden snapshot frame used by the Approved bar: stay out of it
-    window.__hubExtLoaded = id; window.__hubExtVersion = '0cd2da1812';
+    window.__hubExtLoaded = id; window.__hubExtVersion = '9eabfd2bde';
     window.__HUB_EXT_BOARD__ = id;
     window.__HUB_EXT_CSS__ = ".hub-drag-layer{ position:fixed;inset:0;z-index:40; cursor:grabbing; background:transparent; } .hub-drag-ghost{ position:fixed;z-index:50;pointer-events:none; width:min(320px,70vw); max-height:140px;overflow:hidden; padding:10px 12px; border-radius:12px; background:#1a1d24ee; color:#f0f2f6; border:1px solid rgba(255,255,255,.14); box-shadow:0 16px 40px #00000066; font:600 12.5px/1.4 Inter,ui-sans-serif,system-ui,sans-serif; opacity:.96; } .hub-drag-ghost small{display:block;color:#8e98aa;font-weight:560;margin-bottom:4px} .hub-edge{ position:fixed;top:0;bottom:0;width:60px;z-index:45; pointer-events:none;opacity:0;transition:opacity .18s ease; display:flex;align-items:center;justify-content:center; } .hub-edge.is-armed{opacity:1} .hub-edge-left{left:0;background:linear-gradient(to right, color-mix(in srgb, var(--hub-focus) 38%, transparent), transparent)} .hub-edge-right{right:0;background:linear-gradient(to left, color-mix(in srgb, var(--hub-focus) 38%, transparent), transparent)} .hub-edge-arrow{ width:32px;height:32px;border-radius:999px; display:flex;align-items:center;justify-content:center; background:color-mix(in srgb, var(--hub-focus) 88%, #111); color:#082026;font:700 22px/1 Inter,ui-sans-serif,system-ui,sans-serif; box-shadow:0 6px 18px #00000055; } .hub-toast{ position:fixed;left:50%;bottom:24px;transform:translateX(-50%); z-index:60;display:none;align-items:center;gap:10px; max-width:min(520px,calc(100vw - 24px)); padding:10px 12px 10px 14px;border-radius:12px; background:#1a1d24f2;color:#f0f2f6; border:1px solid rgba(255,255,255,.12); box-shadow:0 12px 32px #00000066; font:600 13px/1.35 Inter,ui-sans-serif,system-ui,sans-serif; } .hub-toast.is-on{display:flex} .hub-toast button{ appearance:none;border:0;background:var(--hub-focus);color:#082026; font:700 12px/1 Inter,ui-sans-serif,system-ui,sans-serif; padding:6px 10px;border-radius:8px;cursor:pointer;white-space:nowrap; } body.hub-dragging{cursor:grabbing} body.hub-dragging .hub-dock{z-index:46} body.hub-dragging .hub-frame{pointer-events:none} .hub-move-popover{ position:fixed; z-index:80; min-width:180px; max-width:min(260px,calc(100vw - 16px)); padding:4px; border-radius:10px; background:var(--hub-sel-bg,#1a1d24f5); color:var(--hub-sel-color,#f0f2f6); border:1px solid var(--hub-pill-border-color,rgba(255,255,255,.14)); box-shadow:0 16px 36px #00000059, var(--hub-pill-shadow,none); font:600 13px/1.3 Inter,ui-sans-serif,system-ui,sans-serif; } .hub-move-popover[hidden]{display:none !important} .hub-move-popover button{ display:block;width:100%;text-align:left; appearance:none;border:0;background:transparent; color:inherit;font:inherit;padding:8px 10px;border-radius:7px;cursor:pointer; } .hub-move-popover button:hover:not(:disabled), .hub-move-popover button:focus-visible:not(:disabled){background:var(--hub-tab-hover-bg,rgba(255,255,255,.1));outline:none} .hub-move-popover button:disabled{opacity:.42;cursor:default}";
   } catch (e0) { return; }
@@ -995,6 +995,21 @@
       var state = cloneJ(mode === 'undo' ? e.before : e.after);
       if (!state) return false;
       state.updatedAt = now;
+      if (e.kind === 'happr') {
+        apprPut('hugeicons', e.d, e.tid.split(':')[1] || e.tid, { on: !!state.on });
+        try {
+          var dw = iframeWin(frames.hugeicons), uid = e.tid, store = JSON.parse((dw && dw.localStorage.getItem('hugeicons-card-approvals')) || '{}') || {};
+          if (state.on) store[uid] = true; else delete store[uid];
+          if (dw) { dw.localStorage.setItem('hugeicons-card-approvals', JSON.stringify(store)); dw.dispatchEvent(new dw.Event('hg-approval')); }
+        } catch (e0) {}
+        e.undoneAt = mode === 'undo' ? now : 0; e.updatedAt = now;
+        writeHist(arr);
+        histMem.lastUndoHub[e.b + '|' + e.d] = mode === 'undo';
+        logEvent({ b: e.b, d: e.d, s: e.tid, r: 'native', k: mode === 'undo' ? 'undo' : 'redo', v: e.label || '' });
+        if (loaded[e.b]) { try { applyApproved(e.b); } catch (x) {} }
+        syncUndoButtons(e.b);
+        return true;
+      }
       if (e.kind === 'mine') {
         var ms = readMineStore(), list = Array.isArray(ms.slots[e.bucket]) ? ms.slots[e.bucket] : (ms.slots[e.bucket] = []), found = false;
         for (var j = 0; j < list.length; j++) if (list[j] && list[j].id === e.tid) { list[j] = state; found = true; }
@@ -1042,11 +1057,11 @@
       if (!kind) return;
       var doc = btn.ownerDocument, d = mineDayKey(doc);
       var mine = histPick(boardId, d, kind.sk, kind.mode);
-      if (!mine) return;
+      if (!mine) { setTimeout(function () { try { applyApproved(boardId); } catch (eA) {} }, 350); return; }
       var useHub;
       if (kind.mode === 'undo') useHub = (mine.ts || 0) >= nativeHistTs(boardId, d, kind.sk, 'u');
       else useHub = !nativeHistTs(boardId, d, kind.sk, 'r') || histMem.lastUndoHub[boardId + '|' + d] !== false;
-      if (!useHub) return;
+      if (!useHub) { setTimeout(function () { try { applyApproved(boardId); } catch (eA) {} }, 350); return; }
       e.preventDefault(); e.stopPropagation(); if (e.stopImmediatePropagation) e.stopImmediatePropagation();
       histApply(mine, kind.mode);
     }
@@ -1462,20 +1477,32 @@
       var doc = iframeDoc(frames[b]);
       if (it.kind === 'mine') { mineSetFlag(b, it.bucket, it.mid, 'a', false); return; }
       if (it.kind === 'uslot') { setFlag(b, it.day, it.sid, it.key, 'a', false); applyMoves(b); return; }
-      if (b === 'hugeicons') {
+      if (it.open && doc) {
+        var btn = null;
+        try { btn = doc.querySelector('.hg-card[data-card-id="' + it.cid + '"]:not(.hub-dot-card) .hg-approve-button'); } catch (e) {}
+        if (btn) {
+          var wasOn = b === 'hugeicons' ? !!natFbLocal(doc, b, it.day)[it.day + ':' + it.cid] : (btn.getAttribute('aria-pressed') === 'true');
+          btn.click();
+          setTimeout(function () {
+            if (b === 'hugeicons') {
+              var nowOn = !!natFbLocal(doc, b, it.day)[it.day + ':' + it.cid];
+              if (nowOn !== wasOn) histRecord({ kind: 'happr', b: b, d: it.day, sk: String(it.cid).split('-')[0], tid: it.day + ':' + it.cid, before: { on: wasOn }, after: { on: nowOn }, label: nowOn ? 'approved' : 'unapproved' });
+            }
+            apprRefreshNative(b, true); applyApproved(b);
+          }, 400);
+          return;
+        }
+      }
+      if (b === 'hugeicons') {                    // other-day: the approval store is local (mirrored in doc.appr)
+        histRecord({ kind: 'happr', b: b, d: it.day, sk: String(it.cid).split('-')[0], tid: it.day + ':' + it.cid, before: { on: true }, after: { on: false }, label: 'unapproved' });
         apprPut('hugeicons', it.day, it.cid, { on: false });
         try {
-          var w = doc.defaultView, uid = it.day + ':' + it.cid, store = JSON.parse(w.localStorage.getItem('hugeicons-card-approvals') || '{}') || {};
-          if (store[uid]) { if (w.cardApproval && w.cardApproval.toggle) w.cardApproval.toggle(uid); else { delete store[uid]; w.localStorage.setItem('hugeicons-card-approvals', JSON.stringify(store)); w.dispatchEvent(new w.Event('hg-approval')); } }
+          var w2 = doc && doc.defaultView, uid = it.day + ':' + it.cid, store = JSON.parse((w2 && w2.localStorage.getItem('hugeicons-card-approvals')) || '{}') || {};
+          if (store[uid]) { delete store[uid]; w2.localStorage.setItem('hugeicons-card-approvals', JSON.stringify(store)); w2.dispatchEvent(new w2.Event('hg-approval')); }
         } catch (e) {}
         logEvent({ b: b, d: it.day, s: it.cid, k: 'unapproved', r: 'native' });
         applyApproved(b);
         return;
-      }
-      if (it.open && doc) {
-        var btn = null;
-        try { btn = doc.querySelector('.hg-card[data-card-id="' + it.cid + '"]:not(.hub-dot-card) .hg-approve-button'); } catch (e) {}
-        if (btn) { btn.click(); setTimeout(function () { apprRefreshNative(b, true); applyApproved(b); }, 400); return; }
       }
       var tab = null;                             // another day: open that day, where the card's own approve button lives
       try { var tabs = doc.querySelectorAll('.hg-day-tabs .hg-day-tab'); for (var i = 0; i < tabs.length; i++) if (String(tabs[i].getAttribute('data-hub-day') || '') === it.day) tab = tabs[i]; } catch (e) {}
@@ -1493,6 +1520,13 @@
       tg.appendChild(mkEl(doc, 'span', 'saved-disclosure', '\u25be')); tg.lastChild.setAttribute('aria-hidden', 'true');
       tg.appendChild(mkEl(doc, 'span', 'saved-preview', it.text || (it.post ? it.post : apprMissing(it))));
       art.appendChild(tg);
+      var xbtn = mkEl(doc, 'button', 'hg-forlater-remove hub-appr-x');
+      xbtn.type = 'button'; xbtn.textContent = '\u00d7';
+      xbtn.title = 'Unapprove \u2014 also removes the approved mark from the card';
+      xbtn.setAttribute('aria-label', 'Unapprove and remove from Approved');
+      xbtn.addEventListener('pointerdown', function (e) { e.stopPropagation(); });
+      xbtn.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); apprUnapprove(b, it); });
+      art.appendChild(xbtn);
       var det = mkEl(doc, 'div', 'saved-details'); det.hidden = true;
       var meta = mkEl(doc, 'div', 'hg-forlater-meta');
       meta.appendChild(mkEl(doc, 'span', 'hg-forlater-tag', slotTxt));
@@ -1521,7 +1555,7 @@
         var open = det.hidden; det.hidden = !open;
         tg.setAttribute('aria-expanded', open ? 'true' : 'false'); art.setAttribute('data-expanded', open ? 'true' : 'false');
       });
-      [art, tg, un].forEach(function (x) { x.addEventListener('pointerdown', function (e) { e.stopPropagation(); }); });
+      [art, tg, un, xbtn].forEach(function (x) { x.addEventListener('pointerdown', function (e) { e.stopPropagation(); }); });
       return art;
     }
     /* Other-day approved cards: the card text lives only in that day's page, so load it once in a hidden frame and keep a snapshot in doc.appr (synced). */
@@ -1745,6 +1779,8 @@
       '.hub-approved .hub-appr-list{display:flex!important;flex-direction:row!important;flex-wrap:wrap!important;align-items:flex-start!important;gap:10px!important;padding:6px 12px 12px!important;box-sizing:border-box}' +
       '.hub-approved .hub-appr-list[hidden]{display:none!important}' +
       '.hub-approved .hub-appr-item{position:relative}' +
+      '.hub-approved .hub-appr-x{position:absolute;top:4px;right:6px;width:24px;height:24px;z-index:5;display:inline-flex;align-items:center;justify-content:center;padding:0;margin:0;border-radius:7px;background:transparent;border:1px solid rgba(128,128,128,.45);color:inherit;font-size:17px;line-height:1;cursor:pointer;opacity:.9;box-shadow:none}' +
+      '.hub-approved .hub-appr-x:hover,.hub-approved .hub-appr-x:focus-visible{background:rgba(229,115,127,.2);border-color:#e5737f;color:#e5737f;opacity:1;outline:none}' +
       '.hub-approved .hub-appr-empty{margin:4px 2px;font-size:12.5px;opacity:.65}' +
       '.hub-approved .hub-appr-gem[aria-pressed="true"]{color:#22d3ee}';
     /* capture native approve clicks so the list and snapshots follow at once */
