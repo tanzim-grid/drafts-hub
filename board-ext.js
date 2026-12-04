@@ -1,5 +1,5 @@
 /* Drafts Hub board extras for direct board links: DoT cards, + Add more slots, DoT self-rating, Approved bar, 7-day tabs, undo, cloud sync.
-   Version 9eabfd2bde built 2026-12-04 09:11Z from the hub source. No secrets in this file: the cloud client config
+   Version 326978b8f8 built 2026-12-04 10:32Z from the hub source. No secrets in this file: the cloud client config
    is read from the board page itself at runtime. If this file fails to load or throws, the board works exactly as before. */
 (function () {
   try {
@@ -9,7 +9,7 @@
     if (!id) return;
     try { if (window.top !== window && /^\/drafts-hub(\/|$)/.test(window.top.location.pathname)) return; } catch (eTop) {}   // inside the hub: the hub applies the same extras itself
     try { if (window.top !== window && /hub-snap/.test(location.hash)) return; } catch (eSnap) {}   // hidden snapshot frame used by the Approved bar: stay out of it
-    window.__hubExtLoaded = id; window.__hubExtVersion = '9eabfd2bde';
+    window.__hubExtLoaded = id; window.__hubExtVersion = '326978b8f8';
     window.__HUB_EXT_BOARD__ = id;
     window.__HUB_EXT_CSS__ = ".hub-drag-layer{ position:fixed;inset:0;z-index:40; cursor:grabbing; background:transparent; } .hub-drag-ghost{ position:fixed;z-index:50;pointer-events:none; width:min(320px,70vw); max-height:140px;overflow:hidden; padding:10px 12px; border-radius:12px; background:#1a1d24ee; color:#f0f2f6; border:1px solid rgba(255,255,255,.14); box-shadow:0 16px 40px #00000066; font:600 12.5px/1.4 Inter,ui-sans-serif,system-ui,sans-serif; opacity:.96; } .hub-drag-ghost small{display:block;color:#8e98aa;font-weight:560;margin-bottom:4px} .hub-edge{ position:fixed;top:0;bottom:0;width:60px;z-index:45; pointer-events:none;opacity:0;transition:opacity .18s ease; display:flex;align-items:center;justify-content:center; } .hub-edge.is-armed{opacity:1} .hub-edge-left{left:0;background:linear-gradient(to right, color-mix(in srgb, var(--hub-focus) 38%, transparent), transparent)} .hub-edge-right{right:0;background:linear-gradient(to left, color-mix(in srgb, var(--hub-focus) 38%, transparent), transparent)} .hub-edge-arrow{ width:32px;height:32px;border-radius:999px; display:flex;align-items:center;justify-content:center; background:color-mix(in srgb, var(--hub-focus) 88%, #111); color:#082026;font:700 22px/1 Inter,ui-sans-serif,system-ui,sans-serif; box-shadow:0 6px 18px #00000055; } .hub-toast{ position:fixed;left:50%;bottom:24px;transform:translateX(-50%); z-index:60;display:none;align-items:center;gap:10px; max-width:min(520px,calc(100vw - 24px)); padding:10px 12px 10px 14px;border-radius:12px; background:#1a1d24f2;color:#f0f2f6; border:1px solid rgba(255,255,255,.12); box-shadow:0 12px 32px #00000066; font:600 13px/1.35 Inter,ui-sans-serif,system-ui,sans-serif; } .hub-toast.is-on{display:flex} .hub-toast button{ appearance:none;border:0;background:var(--hub-focus);color:#082026; font:700 12px/1 Inter,ui-sans-serif,system-ui,sans-serif; padding:6px 10px;border-radius:8px;cursor:pointer;white-space:nowrap; } body.hub-dragging{cursor:grabbing} body.hub-dragging .hub-dock{z-index:46} body.hub-dragging .hub-frame{pointer-events:none} .hub-move-popover{ position:fixed; z-index:80; min-width:180px; max-width:min(260px,calc(100vw - 16px)); padding:4px; border-radius:10px; background:var(--hub-sel-bg,#1a1d24f5); color:var(--hub-sel-color,#f0f2f6); border:1px solid var(--hub-pill-border-color,rgba(255,255,255,.14)); box-shadow:0 16px 36px #00000059, var(--hub-pill-shadow,none); font:600 13px/1.3 Inter,ui-sans-serif,system-ui,sans-serif; } .hub-move-popover[hidden]{display:none !important} .hub-move-popover button{ display:block;width:100%;text-align:left; appearance:none;border:0;background:transparent; color:inherit;font:inherit;padding:8px 10px;border-radius:7px;cursor:pointer; } .hub-move-popover button:hover:not(:disabled), .hub-move-popover button:focus-visible:not(:disabled){background:var(--hub-tab-hover-bg,rgba(255,255,255,.1));outline:none} .hub-move-popover button:disabled{opacity:.42;cursor:default}";
   } catch (e0) { return; }
@@ -767,7 +767,28 @@
       } else return false;
       try { w.localStorage.setItem(k, JSON.stringify({ version: 1, items: items })); } catch (e) {}
       pokeLater(doc, boardId);
+      laterEnsure(doc, boardId, uid, items[uid], !!on);
       return true;
+    }
+    /* The board's own For later script keeps a copy in memory and can write it back a few ms after we saved (a cloud merge that started earlier),
+       which silently drops the card we just saved/removed. Re-assert our change unless somebody made a newer one. */
+    function laterEnsure(doc, boardId, uid, entry, on) {
+      var gaps = [120, 380, 800, 1600, 3200, 6000], n = 0, ours = Math.max(Number(entry.savedAt) || 0, Number(entry.removedAt) || 0);
+      (function chk() {
+        var w = null; try { w = doc.defaultView; } catch (e) {}
+        if (!w || !w.localStorage) return;
+        try {
+          var cur = readLater(doc, boardId), e = cur[uid];
+          var isOn = !!e && (Number(e.savedAt) || 0) > (Number(e.removedAt) || 0);
+          var theirs = e ? Math.max(Number(e.savedAt) || 0, Number(e.removedAt) || 0) : 0;
+          if (isOn !== on && theirs <= ours) {
+            cur[uid] = entry;
+            w.localStorage.setItem(boardLaterKey(boardId), JSON.stringify({ version: 1, items: cur }));
+            pokeLater(doc, boardId);
+          }
+        } catch (e2) {}
+        if (n < gaps.length) setTimeout(chk, gaps[n++]);
+      })();
     }
     function mineSetLater(doc, boardId, bucketKey, slotEl, item, on) {
       var bp = bucketKey.split('::'), day = bp[1], cid = mineCid(bucketKey, item);
@@ -826,7 +847,7 @@
       var qurl = boardQuoteUrl(doc, boardId, bp[2], null);
       function cur() { return mineFind(readMineStore(), bucketKey, item.id) || item; }
       var art = buildDotCard(doc, boardId, {
-        kind: 'mine', label: 'DoT', text: item.text || '', f: item.flags || {}, saved: saved, quoteUrl: qurl,
+        kind: 'mine', label: 'DoT', text: item.text || '', f: item.flags || {}, curFlags: function () { return cur().flags || {}; }, saved: saved, quoteUrl: qurl,
         cls: 'hg-card hg-card--draft hub-mine-card hub-dot-card', taCls: 'hg-card-text hub-mine-textarea', placeholder: 'Write a draft\u2026',
         onFlag: function (flag, val) { mineSetFlag(boardId, bucketKey, item.id, flag, val); },
         onLater: function (on) { mineSetLater(doc, boardId, bucketKey, slotEl, cur(), on); },
@@ -995,6 +1016,15 @@
       var state = cloneJ(mode === 'undo' ? e.before : e.after);
       if (!state) return false;
       state.updatedAt = now;
+      if (e.kind === 'happr' && e.b !== 'hugeicons') {
+        e.undoneAt = mode === 'undo' ? now : 0; e.updatedAt = now;
+        writeHist(arr);
+        histMem.lastUndoHub[e.b + '|' + e.d] = mode === 'undo';
+        logEvent({ b: e.b, d: e.d, s: e.tid, r: 'native', k: mode === 'undo' ? 'undo' : 'redo', v: e.label || '' });
+        setNativeApproved(e.b, e.d, String(e.tid).split(':')[1] || e.tid, !!state.on);
+        syncUndoButtons(e.b);
+        return true;
+      }
       if (e.kind === 'happr') {
         apprPut('hugeicons', e.d, e.tid.split(':')[1] || e.tid, { on: !!state.on });
         try {
@@ -1205,7 +1235,8 @@
             if (!item || !item.id) continue;
             var node = grid.querySelector('.hub-mine-card[data-hub-mine-id="' + item.id + '"]');
             var wantSig = mineSig(item, laterIsOn(doc, id, dayKey + ':' + mineCid(bucketKey, item)), boardQuoteUrl(doc, id, slotKey, null));
-            if (node && node.getAttribute('data-hub-sig') !== wantSig && !node.contains(doc.activeElement)) {
+            var aeEd = doc.activeElement; aeEd = aeEd && node && node.contains(aeEd) && /^(TEXTAREA|INPUT)$/.test(aeEd.tagName) ? aeEd : null;   // only a field being typed in blocks a rebuild — a button that was just clicked keeps focus and must not
+            if (node && node.getAttribute('data-hub-sig') !== wantSig && !aeEd) {
               var fresh = buildMineCardEl(doc, id, bucketKey, item, slotEl);
               grid.replaceChild(fresh, node); node = fresh;
             } else if (!node) {
@@ -1441,7 +1472,7 @@
         Object.keys(idx).forEach(function (id) { var x = idx[id]; if (x.b === 'hugeicons' && x.on) nat[x.day + ':' + x.cid] = true; });
         if (doc) { var loc = natFbLocal(doc, b, day); Object.keys(loc).forEach(function (u) { nat[u] = true; }); }
       } else {
-        var st = apprNat[b]; if (st && st.keys) Object.keys(st.keys).forEach(function (u) { if (u.split(':')[0] !== day) nat[u] = true; });
+        var st = apprNat[b]; if (st && st.keys) Object.keys(st.keys).forEach(function (u) { if (u.split(':')[0] !== day && !apprIsGone(b, u)) nat[u] = true; });
         if (doc) { var lc = natFbLocal(doc, b, day); Object.keys(lc).forEach(function (u) { nat[u] = true; }); }
       }
       Object.keys(nat).forEach(function (uid) {
@@ -1504,10 +1535,76 @@
         applyApproved(b);
         return;
       }
-      var tab = null;                             // another day: open that day, where the card's own approve button lives
-      try { var tabs = doc.querySelectorAll('.hg-day-tabs .hg-day-tab'); for (var i = 0; i < tabs.length; i++) if (String(tabs[i].getAttribute('data-hub-day') || '') === it.day) tab = tabs[i]; } catch (e) {}
-      if (tab) tab.click();
-      else showToast('Open ' + it.day + ' on this board to unapprove that card.');
+      // another day: never navigate the board (that reloads it and shows the login gate). Do it in a hidden frame with the board's own button.
+      histRecord({ kind: 'happr', b: b, d: it.day, sk: String(it.cid).split('-')[0], tid: it.day + ':' + it.cid, before: { on: true }, after: { on: false }, label: 'unapproved' });
+      logEvent({ b: b, d: it.day, s: it.cid, k: 'unapproved', r: 'native' });
+      setNativeApproved(b, it.day, it.cid, false);
+    }
+    /* Approve / un-approve a native card of ANY day without leaving the page: the open day uses the card's own button; another day is
+       loaded in a hidden same-origin frame, the board's own approve button is pressed there (so its own save + cloud sync run), then the frame goes away. */
+    var apprGone = {}, apprJobs = [], apprJobBusy = false;
+    function apprIsGone(b, uid) { var t = apprGone[b + '|' + uid]; return !!t && Date.now() - t < 120000; }
+    function setNativeApproved(b, day, cid, on) {
+      var key = b + '|' + day + ':' + cid, doc = iframeDoc(frames[b]);
+      if (doc && mineDayKey(doc) === day) {
+        var btn = null;
+        try { btn = doc.querySelector('.hg-card[data-card-id="' + cid + '"]:not(.hub-dot-card) .hg-approve-button'); } catch (e) {}
+        if (!btn) { showToast('That card is hidden on the board \u2014 show hidden cards to change its approval.'); return; }
+        if ((btn.getAttribute('aria-pressed') === 'true') !== on) btn.click();
+        setTimeout(function () { try { apprRefreshNative(b, true); applyApproved(b); } catch (e) {} }, 400);
+        return;
+      }
+      if (on) delete apprGone[key]; else apprGone[key] = Date.now();
+      apprPut(b, day, cid, { on: !!on });
+      if (apprNat[b] && apprNat[b].keys) { if (on) apprNat[b].keys[day + ':' + cid] = true; else delete apprNat[b].keys[day + ':' + cid]; }
+      applyApproved(b);
+      apprJobs.push({ b: b, day: day, cid: cid, on: !!on, tries: 0 });
+      apprJobNext();
+    }
+    function apprJobNext() {
+      if (apprJobBusy || apprFill.busy) { if (apprJobs.length) setTimeout(apprJobNext, 1200); return; }
+      var job = apprJobs.shift(); if (!job) return;
+      var doc = iframeDoc(frames[job.b]); if (!doc || !doc.body) { apprJobs.unshift(job); setTimeout(apprJobNext, 1500); return; }
+      apprJobBusy = true;
+      apprDayHref(job.b, doc, job.day).then(function (href) {
+        var url = null;
+        try { if (href && href !== '#') { url = new URL(href, doc.baseURI); url.hash = 'hub-snap'; } } catch (e) {}
+        if (!url) { apprJobFail(job, 'that day\u2019s page is no longer published'); return; }
+        var ifr = document.createElement('iframe'), t0 = Date.now(), timer = 0, done = false, clicked = 0;
+        ifr.setAttribute('aria-hidden', 'true'); ifr.tabIndex = -1; ifr.title = 'hub-approve';
+        ifr.style.cssText = 'position:fixed;left:-12000px;top:0;width:1100px;height:900px;border:0;opacity:0;pointer-events:none';
+        function end(ok, why) {
+          if (done) return; done = true; clearInterval(timer);
+          try { ifr.parentNode && ifr.parentNode.removeChild(ifr); } catch (e) {}
+          apprJobBusy = false;
+          if (!ok) apprJobFail(job, why); else { setTimeout(function () { try { apprRefreshNative(job.b, true); applyApproved(job.b); } catch (e) {} }, 800); }
+          setTimeout(apprJobNext, 600);
+        }
+        timer = setInterval(function () {
+          try {
+            if (typeof ssoOn !== 'undefined' && ssoOn) ssoDriveWin(ifr.contentWindow);
+            var d = ifr.contentDocument, c = d && d.querySelector('.hg-card[data-card-id="' + job.cid + '"]:not(.hub-dot-card)'), b2 = c && c.querySelector('.hg-approve-button');
+            if (!clicked && b2 && Date.now() - t0 > 2500) {
+              if ((b2.getAttribute('aria-pressed') === 'true') !== job.on) b2.click();
+              clicked = Date.now();
+            }
+            if (clicked && Date.now() - clicked > 3500) {             // give the board time to save + push to the cloud
+              try { var w3 = ifr.contentWindow; if (w3.BoardSync && w3.BoardSync.flush) w3.BoardSync.flush(); } catch (e) {}
+              if (Date.now() - clicked > 5000) { end(true); return; }
+            }
+          } catch (e) {}
+          if (Date.now() - t0 > 40000) end(false, 'the board did not load in time');
+        }, 700);
+        ifr.src = url.href; document.body.appendChild(ifr);
+      }, function () { apprJobFail(job, 'could not find that day'); });
+    }
+    function apprJobFail(job, why) {
+      apprJobBusy = false;
+      if (job.tries < 1) { job.tries++; apprJobs.push(job); setTimeout(apprJobNext, 2500); return; }
+      delete apprGone[job.b + '|' + job.day + ':' + job.cid];
+      try { apprPut(job.b, job.day, job.cid, { on: !job.on }); } catch (e) {}
+      showToast('Could not ' + (job.on ? 'approve' : 'unapprove') + ' that card (' + why + ').');
+      if (loaded[job.b]) { try { apprRefreshNative(job.b, true); applyApproved(job.b); } catch (e) {} }
     }
     function apprItemEl(doc, b, it) {
       var art = mkEl(doc, 'article', 'hg-forlater-item hub-appr-item');
@@ -2410,6 +2507,7 @@
         if (!Object.keys(f).length) delete sl.flags[key];
       });
       pokeLater(doc, boardId);
+      laterEnsure(doc, boardId, uid, items[uid], !!on);
     }
     var STAR_TXT = { 1: "Don't show this type again", 2: 'Needs heavy improvement', 3: 'Needs improvement', 4: 'Good enough, can improve', 5: 'Good' };
     function cardSig(slot, key, saved) {
@@ -2448,7 +2546,8 @@
       if (saved) { art.setAttribute('data-later', ''); art.setAttribute('data-hg-later', ''); }
       art.addEventListener('click', function (e) { e.stopPropagation(); });
       var ta = null;
-      var toggle = function (flag) { return function (e) { e.preventDefault(); e.stopPropagation(); o.onFlag(flag, !f[flag]); }; };
+      var curF = function () { var c = null; try { c = o.curFlags ? o.curFlags() : null; } catch (x) {} return c || f; };   // always the CURRENT flags, never the ones captured when the card was built
+      var toggle = function (flag) { return function (e) { e.preventDefault(); e.stopPropagation(); o.onFlag(flag, !curF()[flag]); }; };
       var laterBtn = function () {
         var b = btnEl(doc, 'hg-hide-button hg-later-button', saved ? 'In For later \u00b7 tap to remove' : 'Save for later', 'Save for later', 'later');
         b.setAttribute('aria-pressed', saved ? 'true' : 'false');
@@ -2508,7 +2607,7 @@
       ctl.appendChild(laterBtn());
       var ed = btnEl(doc, 'hg-hide-button hg-edit-button', 'Edit post text', 'Edit post text', 'edit');
       ed.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); if (ta) { try { ta.focus(); var n = ta.value.length; ta.setSelectionRange(n, n); } catch (x) {} } });
-      var onApprove = function (e) { toggle('a')(e); if (o.onApproveLater) o.onApproveLater(!f.a); };
+      var onApprove = function (e) { toggle('a')(e); if (o.onApproveLater) o.onApproveLater(!!curF().a); };
       var ap = null;
       if (isHuge) {                                // Hugeicons: approve is the gem in the footer (SketchIcon)
         ap = mkEl(doc, 'button', 'hg-button hg-approve-button hg-approve-gem');
@@ -2592,7 +2691,7 @@
         copyLbl.textContent = 'Copied';
         clearTimeout(ct);
         ct = setTimeout(function () { copyLbl.textContent = 'Copy'; }, 1400);
-        if (!f.c && o.onTouch) o.onTouch('c');
+        if (!curF().c && o.onTouch) o.onTouch('c');
       });
       footer.appendChild(copy);
       if (isHuge) footer.appendChild(ap);
@@ -2618,7 +2717,7 @@
       var sid = slot.id, text = key === 'D' ? slot.draft : (slot.variants[(key | 0) - 1] || '');
       var qurl = boardQuoteUrl(doc, boardId, null, slot);
       var art = buildDotCard(doc, boardId, {
-        kind: 'uslot', label: label, text: text, f: slot.flags[key] || {}, saved: saved, quoteUrl: qurl,
+        kind: 'uslot', label: label, text: text, f: slot.flags[key] || {}, curFlags: function () { var c = patchless(boardId, day, sid); return c && c.flags && c.flags[key] || {}; }, saved: saved, quoteUrl: qurl,
         cls: 'hg-card hub-uslot-card hub-dot-card' + (key === 'D' ? ' hg-card--draft' : ''), taCls: 'hg-card-text hub-uslot-textarea',
         placeholder: key === 'D' ? 'Write the draft\u2026' : 'Write a variant\u2026',
         onFlag: function (flag, val) { setFlag(boardId, day, sid, key, flag, val); },
