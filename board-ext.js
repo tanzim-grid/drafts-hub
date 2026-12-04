@@ -1,5 +1,5 @@
 /* Drafts Hub board extras for direct board links: DoT cards, + Add more slots, DoT self-rating, Approved bar, 7-day tabs, undo, cloud sync.
-   Version 326978b8f8 built 2026-12-04 10:32Z from the hub source. No secrets in this file: the cloud client config
+   Version b36959589f built 2026-12-04 11:09Z from the hub source. No secrets in this file: the cloud client config
    is read from the board page itself at runtime. If this file fails to load or throws, the board works exactly as before. */
 (function () {
   try {
@@ -9,7 +9,7 @@
     if (!id) return;
     try { if (window.top !== window && /^\/drafts-hub(\/|$)/.test(window.top.location.pathname)) return; } catch (eTop) {}   // inside the hub: the hub applies the same extras itself
     try { if (window.top !== window && /hub-snap/.test(location.hash)) return; } catch (eSnap) {}   // hidden snapshot frame used by the Approved bar: stay out of it
-    window.__hubExtLoaded = id; window.__hubExtVersion = '326978b8f8';
+    window.__hubExtLoaded = id; window.__hubExtVersion = 'b36959589f';
     window.__HUB_EXT_BOARD__ = id;
     window.__HUB_EXT_CSS__ = ".hub-drag-layer{ position:fixed;inset:0;z-index:40; cursor:grabbing; background:transparent; } .hub-drag-ghost{ position:fixed;z-index:50;pointer-events:none; width:min(320px,70vw); max-height:140px;overflow:hidden; padding:10px 12px; border-radius:12px; background:#1a1d24ee; color:#f0f2f6; border:1px solid rgba(255,255,255,.14); box-shadow:0 16px 40px #00000066; font:600 12.5px/1.4 Inter,ui-sans-serif,system-ui,sans-serif; opacity:.96; } .hub-drag-ghost small{display:block;color:#8e98aa;font-weight:560;margin-bottom:4px} .hub-edge{ position:fixed;top:0;bottom:0;width:60px;z-index:45; pointer-events:none;opacity:0;transition:opacity .18s ease; display:flex;align-items:center;justify-content:center; } .hub-edge.is-armed{opacity:1} .hub-edge-left{left:0;background:linear-gradient(to right, color-mix(in srgb, var(--hub-focus) 38%, transparent), transparent)} .hub-edge-right{right:0;background:linear-gradient(to left, color-mix(in srgb, var(--hub-focus) 38%, transparent), transparent)} .hub-edge-arrow{ width:32px;height:32px;border-radius:999px; display:flex;align-items:center;justify-content:center; background:color-mix(in srgb, var(--hub-focus) 88%, #111); color:#082026;font:700 22px/1 Inter,ui-sans-serif,system-ui,sans-serif; box-shadow:0 6px 18px #00000055; } .hub-toast{ position:fixed;left:50%;bottom:24px;transform:translateX(-50%); z-index:60;display:none;align-items:center;gap:10px; max-width:min(520px,calc(100vw - 24px)); padding:10px 12px 10px 14px;border-radius:12px; background:#1a1d24f2;color:#f0f2f6; border:1px solid rgba(255,255,255,.12); box-shadow:0 12px 32px #00000066; font:600 13px/1.35 Inter,ui-sans-serif,system-ui,sans-serif; } .hub-toast.is-on{display:flex} .hub-toast button{ appearance:none;border:0;background:var(--hub-focus);color:#082026; font:700 12px/1 Inter,ui-sans-serif,system-ui,sans-serif; padding:6px 10px;border-radius:8px;cursor:pointer;white-space:nowrap; } body.hub-dragging{cursor:grabbing} body.hub-dragging .hub-dock{z-index:46} body.hub-dragging .hub-frame{pointer-events:none} .hub-move-popover{ position:fixed; z-index:80; min-width:180px; max-width:min(260px,calc(100vw - 16px)); padding:4px; border-radius:10px; background:var(--hub-sel-bg,#1a1d24f5); color:var(--hub-sel-color,#f0f2f6); border:1px solid var(--hub-pill-border-color,rgba(255,255,255,.14)); box-shadow:0 16px 36px #00000059, var(--hub-pill-shadow,none); font:600 13px/1.3 Inter,ui-sans-serif,system-ui,sans-serif; } .hub-move-popover[hidden]{display:none !important} .hub-move-popover button{ display:block;width:100%;text-align:left; appearance:none;border:0;background:transparent; color:inherit;font:inherit;padding:8px 10px;border-radius:7px;cursor:pointer; } .hub-move-popover button:hover:not(:disabled), .hub-move-popover button:focus-visible:not(:disabled){background:var(--hub-tab-hover-bg,rgba(255,255,255,.1));outline:none} .hub-move-popover button:disabled{opacity:.42;cursor:default}";
   } catch (e0) { return; }
@@ -772,23 +772,34 @@
     }
     /* The board's own For later script keeps a copy in memory and can write it back a few ms after we saved (a cloud merge that started earlier),
        which silently drops the card we just saved/removed. Re-assert our change unless somebody made a newer one. */
+    var laterWant = {}, laterWatchTimer = 0;
     function laterEnsure(doc, boardId, uid, entry, on) {
-      var gaps = [120, 380, 800, 1600, 3200, 6000], n = 0, ours = Math.max(Number(entry.savedAt) || 0, Number(entry.removedAt) || 0);
-      (function chk() {
-        var w = null; try { w = doc.defaultView; } catch (e) {}
-        if (!w || !w.localStorage) return;
+      laterWant[boardId + '|' + uid] = { doc: doc, b: boardId, uid: uid, entry: entry, on: on, until: Date.now() + 10 * 60 * 1000 };
+      laterCheckAll();
+      [120, 380, 900, 1800].forEach(function (g) { setTimeout(laterCheckAll, g); });
+      if (!laterWatchTimer) laterWatchTimer = setInterval(laterCheckAll, 1500);
+    }
+    function laterCheckAll() {
+      var now = Date.now(), any = false;
+      Object.keys(laterWant).forEach(function (k) {
+        var w = laterWant[k];
+        if (now > w.until) { delete laterWant[k]; return; }
+        any = true;
         try {
-          var cur = readLater(doc, boardId), e = cur[uid];
+          var d = w.doc, win = d && d.defaultView; if (!win || !win.localStorage) { delete laterWant[k]; return; }
+          var ours = Math.max(Number(w.entry.savedAt) || 0, Number(w.entry.removedAt) || 0);
+          var cur = readLater(d, w.b), e = cur[w.uid];
           var isOn = !!e && (Number(e.savedAt) || 0) > (Number(e.removedAt) || 0);
           var theirs = e ? Math.max(Number(e.savedAt) || 0, Number(e.removedAt) || 0) : 0;
-          if (isOn !== on && theirs <= ours) {
-            cur[uid] = entry;
-            w.localStorage.setItem(boardLaterKey(boardId), JSON.stringify({ version: 1, items: cur }));
-            pokeLater(doc, boardId);
+          if (theirs > ours) { delete laterWant[k]; return; }       // somebody (you, in the For later drawer) changed it after us: stop
+          if (isOn !== w.on) {
+            cur[w.uid] = w.entry;
+            win.localStorage.setItem(boardLaterKey(w.b), JSON.stringify({ version: 1, items: cur }));
+            pokeLater(d, w.b);
           }
         } catch (e2) {}
-        if (n < gaps.length) setTimeout(chk, gaps[n++]);
-      })();
+      });
+      if (!any && laterWatchTimer) { clearInterval(laterWatchTimer); laterWatchTimer = 0; }
     }
     function mineSetLater(doc, boardId, bucketKey, slotEl, item, on) {
       var bp = bucketKey.split('::'), day = bp[1], cid = mineCid(bucketKey, item);
