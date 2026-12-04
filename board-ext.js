@@ -1,5 +1,5 @@
 /* Drafts Hub board extras for direct board links: DoT cards, + Add more slots, DoT self-rating, Approved bar, 7-day tabs, undo, cloud sync.
-   Version f41ea7b9f2 built 2026-12-04 05:50Z from the hub source. No secrets in this file: the cloud client config
+   Version 0cd2da1812 built 2026-12-04 08:00Z from the hub source. No secrets in this file: the cloud client config
    is read from the board page itself at runtime. If this file fails to load or throws, the board works exactly as before. */
 (function () {
   try {
@@ -8,7 +8,8 @@
     var id = /^\/draft-posts\//.test(p) ? 'hugeicons' : /^\/siam-drafts-app\//.test(p) ? 'siam' : /^\/noman-drafts\//.test(p) ? 'noman' : /^\/masum-linkedin-drafts\//.test(p) ? 'linkedin' : null;
     if (!id) return;
     try { if (window.top !== window && /^\/drafts-hub(\/|$)/.test(window.top.location.pathname)) return; } catch (eTop) {}   // inside the hub: the hub applies the same extras itself
-    window.__hubExtLoaded = id; window.__hubExtVersion = 'f41ea7b9f2';
+    try { if (window.top !== window && /hub-snap/.test(location.hash)) return; } catch (eSnap) {}   // hidden snapshot frame used by the Approved bar: stay out of it
+    window.__hubExtLoaded = id; window.__hubExtVersion = '0cd2da1812';
     window.__HUB_EXT_BOARD__ = id;
     window.__HUB_EXT_CSS__ = ".hub-drag-layer{ position:fixed;inset:0;z-index:40; cursor:grabbing; background:transparent; } .hub-drag-ghost{ position:fixed;z-index:50;pointer-events:none; width:min(320px,70vw); max-height:140px;overflow:hidden; padding:10px 12px; border-radius:12px; background:#1a1d24ee; color:#f0f2f6; border:1px solid rgba(255,255,255,.14); box-shadow:0 16px 40px #00000066; font:600 12.5px/1.4 Inter,ui-sans-serif,system-ui,sans-serif; opacity:.96; } .hub-drag-ghost small{display:block;color:#8e98aa;font-weight:560;margin-bottom:4px} .hub-edge{ position:fixed;top:0;bottom:0;width:60px;z-index:45; pointer-events:none;opacity:0;transition:opacity .18s ease; display:flex;align-items:center;justify-content:center; } .hub-edge.is-armed{opacity:1} .hub-edge-left{left:0;background:linear-gradient(to right, color-mix(in srgb, var(--hub-focus) 38%, transparent), transparent)} .hub-edge-right{right:0;background:linear-gradient(to left, color-mix(in srgb, var(--hub-focus) 38%, transparent), transparent)} .hub-edge-arrow{ width:32px;height:32px;border-radius:999px; display:flex;align-items:center;justify-content:center; background:color-mix(in srgb, var(--hub-focus) 88%, #111); color:#082026;font:700 22px/1 Inter,ui-sans-serif,system-ui,sans-serif; box-shadow:0 6px 18px #00000055; } .hub-toast{ position:fixed;left:50%;bottom:24px;transform:translateX(-50%); z-index:60;display:none;align-items:center;gap:10px; max-width:min(520px,calc(100vw - 24px)); padding:10px 12px 10px 14px;border-radius:12px; background:#1a1d24f2;color:#f0f2f6; border:1px solid rgba(255,255,255,.12); box-shadow:0 12px 32px #00000066; font:600 13px/1.35 Inter,ui-sans-serif,system-ui,sans-serif; } .hub-toast.is-on{display:flex} .hub-toast button{ appearance:none;border:0;background:var(--hub-focus);color:#082026; font:700 12px/1 Inter,ui-sans-serif,system-ui,sans-serif; padding:6px 10px;border-radius:8px;cursor:pointer;white-space:nowrap; } body.hub-dragging{cursor:grabbing} body.hub-dragging .hub-dock{z-index:46} body.hub-dragging .hub-frame{pointer-events:none} .hub-move-popover{ position:fixed; z-index:80; min-width:180px; max-width:min(260px,calc(100vw - 16px)); padding:4px; border-radius:10px; background:var(--hub-sel-bg,#1a1d24f5); color:var(--hub-sel-color,#f0f2f6); border:1px solid var(--hub-pill-border-color,rgba(255,255,255,.14)); box-shadow:0 16px 36px #00000059, var(--hub-pill-shadow,none); font:600 13px/1.3 Inter,ui-sans-serif,system-ui,sans-serif; } .hub-move-popover[hidden]{display:none !important} .hub-move-popover button{ display:block;width:100%;text-align:left; appearance:none;border:0;background:transparent; color:inherit;font:inherit;padding:8px 10px;border-radius:7px;cursor:pointer; } .hub-move-popover button:hover:not(:disabled), .hub-move-popover button:focus-visible:not(:disabled){background:var(--hub-tab-hover-bg,rgba(255,255,255,.1));outline:none} .hub-move-popover button:disabled{opacity:.42;cursor:default}";
   } catch (e0) { return; }
@@ -859,34 +860,59 @@
       var self = getSelf() || {};
       var wrap = mkEl(doc, 'div', 'hub-self' + (extraCls ? ' ' + extraCls : ''));
       wrap.title = 'DoT self-rating: how good DoT thinks this is. Separate from your stars.';
-      wrap.addEventListener('pointerdown', function (e) { e.stopPropagation(); });
-      wrap.addEventListener('click', function (e) { e.stopPropagation(); });
+      ['pointerdown', 'mousedown', 'touchstart', 'click', 'dblclick', 'keydown'].forEach(function (t) { wrap.addEventListener(t, function (e) { e.stopPropagation(); }); });
       wrap.appendChild(mkEl(doc, 'span', 'hub-self-label', 'DoT self-rating'));
       var row = mkEl(doc, 'span', 'hub-self-stars');
       row.setAttribute('role', 'radiogroup'); row.setAttribute('aria-label', 'DoT self-rating');
+      var cur = self.s | 0;                                   // what the stars show right now (set at once on click, then confirmed by the store)
+      function paint(v) {
+        cur = v | 0;
+        var st = row.querySelectorAll('.hub-self-star');
+        for (var i = 0; i < st.length; i++) {
+          st[i].classList.toggle('is-on', cur >= i + 1);
+          st[i].setAttribute('aria-checked', cur === i + 1 ? 'true' : 'false');
+        }
+      }
       for (var n = 1; n <= 5; n++) (function (n) {
         var b = mkEl(doc, 'button', 'hub-self-star' + ((self.s | 0) >= n ? ' is-on' : ''), '\u2605');
         b.type = 'button'; b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', (self.s | 0) === n ? 'true' : 'false');
         b.setAttribute('aria-label', 'DoT self-rating ' + n + ' of 5'); b.title = 'DoT self-rating ' + n + '/5';
-        b.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); var cs = (getSelf() || {}).s | 0; onSelf(cs === n ? 0 : n, null); });
+        var lastAt = 0;
+        function pick(e) {
+          if (e) { e.preventDefault(); e.stopPropagation(); }
+          var now = Date.now(); if (now - lastAt < 350) return; lastAt = now;   // click + pointerup both land on one tap
+          var next = ((getSelf() || {}).s | 0) === n || cur === n ? 0 : n;
+          paint(next);                                         // filled stars show immediately
+          onSelf(next, null);
+        }
+        b.addEventListener('click', pick);
+        b.addEventListener('pointerup', function (e) { if (e.pointerType === 'touch' || e.pointerType === 'pen') pick(e); });   // touch: do not depend on a synthesized click
         row.appendChild(b);
       })(n);
       wrap.appendChild(row);
       var why = guardInput(mkEl(doc, 'input', 'hub-self-why'));
       why.type = 'text'; why.placeholder = 'DoT: why this score?'; why.setAttribute('aria-label', 'DoT self-rating reason'); why.value = self.why || '';
-      why.addEventListener('input', function () { onSelf(null, why.value); });
+      why.setAttribute('autocomplete', 'off'); why.setAttribute('autocapitalize', 'off'); why.setAttribute('spellcheck', 'false');
+      var sentWhy = why.value;
+      function sendWhy() { if (why.value === sentWhy) return; sentWhy = why.value; onSelf(null, why.value); }
+      why.addEventListener('input', sendWhy);
+      why.addEventListener('change', sendWhy);
+      why.addEventListener('blur', sendWhy);
+      why.addEventListener('keyup', sendWhy);
+      wrap.__paint = paint;
       wrap.appendChild(why);
       return wrap;
     }
     function syncSelfCtl(wrap, self) {
       if (!wrap) return;
       self = self || {};
-      var st = wrap.querySelectorAll('.hub-self-star');
-      for (var i = 0; i < st.length; i++) {
-        var on = (self.s | 0) >= i + 1;
-        if (st[i].classList.contains('is-on') !== on) st[i].classList.toggle('is-on', on);
-        var chk = (self.s | 0) === i + 1 ? 'true' : 'false';
-        if (st[i].getAttribute('aria-checked') !== chk) st[i].setAttribute('aria-checked', chk);
+      if (wrap.__paint) wrap.__paint(self.s | 0);
+      else {
+        var st = wrap.querySelectorAll('.hub-self-star');
+        for (var i = 0; i < st.length; i++) {
+          var on = (self.s | 0) >= i + 1;
+          if (st[i].classList.contains('is-on') !== on) st[i].classList.toggle('is-on', on);
+        }
       }
       var w = wrap.querySelector('.hub-self-why');
       if (w && w.ownerDocument.activeElement !== w && w.value !== (self.why || '')) w.value = self.why || '';
@@ -1267,8 +1293,9 @@
       '.hub-dot-grid{margin-top:12px}' +
       '.hub-self{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin-top:10px;padding:6px 9px;border:1px dashed rgba(139,92,246,.5);border-radius:10px;font-size:11.5px;line-height:1.3;color:inherit;background:rgba(139,92,246,.04)}' +
       '.hub-self-label{font-weight:600;color:#8b5cf6;letter-spacing:.01em;white-space:nowrap}' +
-      '.hub-self-stars{display:inline-flex;gap:1px}' +
-      '.hub-self-star{appearance:none;-webkit-appearance:none;border:0;background:transparent;padding:0 1px;margin:0;font-size:14px;line-height:1;cursor:pointer;color:rgba(128,128,128,.45);box-shadow:none}' +
+      '.hub-self-stars{display:inline-flex;gap:0;flex:0 0 auto}' +
+      '.hub-self-star{appearance:none;-webkit-appearance:none;border:0;background:transparent;padding:3px 2px;margin:0;min-width:22px;min-height:24px;font-size:17px;line-height:1;cursor:pointer;color:rgba(128,128,128,.45);box-shadow:none;touch-action:manipulation;-webkit-tap-highlight-color:transparent;position:relative;z-index:1}' +
+      '@media (pointer:coarse){.hub-self-star{min-width:34px;min-height:36px;font-size:20px}}' +
       '.hub-self-star.is-on{color:#8b5cf6}' +
       '.hub-self-star:hover,.hub-self-star:focus-visible{color:#a78bfa;outline:none}' +
       '.hub-self-why{flex:1 1 140px;min-width:100px;font:inherit;font-size:11.5px;color:inherit;background:transparent;border:0;border-bottom:1px dashed rgba(139,92,246,.4);border-radius:0;outline:none;padding:2px 0;box-shadow:none}' +
@@ -1394,7 +1421,7 @@
     }
     function apprCollect(b) {
       var doc = iframeDoc(frames[b]), day = doc ? mineDayKey(doc) : '', idx = apprIndex(), out = [], seen = {};
-      var nat = {};
+      var nat = {}, laterAll = doc ? readLater(doc, b) : {};
       if (b === 'hugeicons') {
         Object.keys(idx).forEach(function (id) { var x = idx[id]; if (x.b === 'hugeicons' && x.on) nat[x.day + ':' + x.cid] = true; });
         if (doc) { var loc = natFbLocal(doc, b, day); Object.keys(loc).forEach(function (u) { nat[u] = true; }); }
@@ -1405,7 +1432,8 @@
       Object.keys(nat).forEach(function (uid) {
         var p = uid.split(':'), x = idx[b + '|' + p[0] + '|' + p[1]] || {};
         seen[uid] = true;
-        out.push({ kind: 'native', b: b, day: p[0], cid: p[1], label: x.label || cidLabel(p[1]), slot: x.slot || p[1].split('-')[0], post: x.post || '', type: x.type || '', text: x.text || '', open: p[0] === day });
+        var lt = laterAll[uid] || {};
+        out.push({ kind: 'native', b: b, day: p[0], cid: p[1], label: x.label || lt.label || cidLabel(p[1]), slot: x.slot || lt.slot || p[1].split('-')[0], post: x.post || lt.post || '', type: x.type || lt.type || '', text: x.text || lt.text || '', open: p[0] === day });
       });
       var ms = readMineStore().slots, ss = readSlotsStore().slots;
       Object.keys(ms).forEach(function (bk) {
@@ -1463,7 +1491,7 @@
       tg.type = 'button'; tg.setAttribute('aria-expanded', 'false');
       tg.appendChild(mkEl(doc, 'span', 'saved-label', slotTxt + ' \u00b7 ' + (it.open ? 'today' : dayShort(it.day))));
       tg.appendChild(mkEl(doc, 'span', 'saved-disclosure', '\u25be')); tg.lastChild.setAttribute('aria-hidden', 'true');
-      tg.appendChild(mkEl(doc, 'span', 'saved-preview', it.text || (it.post ? it.post : 'Open ' + dayShort(it.day) + ' once to load this card\u2019s text')));
+      tg.appendChild(mkEl(doc, 'span', 'saved-preview', it.text || (it.post ? it.post : apprMissing(it))));
       art.appendChild(tg);
       var det = mkEl(doc, 'div', 'saved-details'); det.hidden = true;
       var meta = mkEl(doc, 'div', 'hg-forlater-meta');
@@ -1471,7 +1499,7 @@
       meta.appendChild(mkEl(doc, 'span', null, it.day + (it.type ? ' \u00b7 ' + it.type : '')));
       det.appendChild(meta);
       if (it.post) det.appendChild(mkEl(doc, 'div', 'hg-forlater-topic', it.post));
-      det.appendChild(mkEl(doc, 'div', 'hg-forlater-text', it.text || '(text not captured yet \u2014 open ' + it.day + ' on this board once)'));
+      det.appendChild(mkEl(doc, 'div', 'hg-forlater-text', it.text || apprMissing(it)));
       var acts = mkEl(doc, 'div', 'hg-forlater-actions');
       var un = mkEl(doc, 'button', 'hg-button hg-approve-button hg-approve-gem hub-appr-gem');
       un.type = 'button'; un.setAttribute('aria-pressed', 'true'); un.title = 'Approved \u00b7 click to unapprove'; un.setAttribute('aria-label', 'Unapprove');
@@ -1495,6 +1523,163 @@
       });
       [art, tg, un].forEach(function (x) { x.addEventListener('pointerdown', function (e) { e.stopPropagation(); }); });
       return art;
+    }
+    /* Other-day approved cards: the card text lives only in that day's page, so load it once in a hidden frame and keep a snapshot in doc.appr (synced). */
+    var apprFill = { q: [], busy: false, tried: {}, none: {} };
+    function apprQueueBackfill(b, items) {
+      var added = false;
+      items.forEach(function (it) {
+        if (it.kind !== 'native' || it.text || it.open) return;
+        var k = it.b + '|' + it.day;
+        if (apprFill.tried[k] && Date.now() - apprFill.tried[k] < 600000) return;
+        if (apprFill.q.indexOf(k) < 0) { apprFill.q.push(k); added = true; }
+      });
+      if (added && !apprFill.busy) setTimeout(apprFillNext, 1500);
+    }
+    function apprFillNext() {
+      if (apprFill.busy) return;
+      var k = apprFill.q.shift(); if (!k) return;
+      var p = k.split('|'), b = p[0], day = p[1], doc = iframeDoc(frames[b]);
+      apprFill.tried[k] = Date.now();
+      if (!doc || !doc.body) { setTimeout(apprFillNext, 50); return; }
+      apprFill.busy = true;
+      apprDayHref(b, doc, day).then(function (href) {
+        var url = null;
+        try { if (href && href !== '#') { url = new URL(href, doc.baseURI); url.hash = 'hub-snap'; } } catch (e2) {}
+        if (!url) { apprFill.none[b + '|' + day] = true; apprFill.busy = false; setTimeout(apprFillNext, 50); finishRefresh(b); return; }
+        apprFillRun(b, day, url.href);
+      }, function () { apprFill.busy = false; setTimeout(apprFillNext, 50); });
+    }
+    function finishRefresh(b) {
+      if (!loaded[b]) return;
+      try { var dd = iframeDoc(frames[b]), ll = dd && dd.querySelector('.hub-appr-list'); if (ll) ll.removeAttribute('data-sig'); applyApproved(b); } catch (e) {}
+    }
+    function apprDayHref(b, doc, day) {
+      var tabHref = '';
+      try {
+        var tabs = doc.querySelectorAll('.hg-day-tabs .hg-day-tab');
+        for (var i = 0; i < tabs.length; i++) if (String(tabs[i].getAttribute('data-hub-day') || '') === day) tabHref = tabs[i].getAttribute('href') || '';
+      } catch (e) {}
+      if (tabHref && tabHref !== '#') return Promise.resolve(tabHref);
+      var w = doc.defaultView;
+      if (b === 'siam') { try { var u = new w.URL(w.location.href); u.searchParams.set('date', day); return Promise.resolve(u.pathname + u.search); } catch (e2) {} return Promise.resolve(''); }
+      if (b === 'noman') return dayIdxLoad().then(function (map) { return (map && map.noman && map.noman[day]) || ''; });
+      if (b === 'hugeicons') return Promise.resolve(day === dhakaToday() ? './' : './' + day + '.html');
+      return Promise.resolve('./' + day + '.html');
+    }
+    function apprFillRun(b, day, href) {
+      var ifr = document.createElement('iframe'), t0 = Date.now(), timer = 0, finished = false;
+      ifr.setAttribute('aria-hidden', 'true'); ifr.tabIndex = -1; ifr.title = 'hub-snapshot';
+      ifr.style.cssText = 'position:fixed;left:-12000px;top:0;width:1100px;height:900px;border:0;opacity:0;pointer-events:none';
+      function finish(ok) {
+        if (finished) return; finished = true; clearInterval(timer);
+        try { ifr.parentNode && ifr.parentNode.removeChild(ifr); } catch (e) {}
+        apprFill.busy = false;
+        if (loaded[b]) { try { var dd = iframeDoc(frames[b]), ll = dd && dd.querySelector('.hub-appr-list'); if (ll) ll.removeAttribute('data-sig'); applyApproved(b); } catch (e) {} }
+        setTimeout(apprFillNext, 800);
+      }
+      timer = setInterval(function () {
+        try {
+          if (typeof ssoOn !== 'undefined' && ssoOn) ssoDriveWin(ifr.contentWindow);
+          var d = ifr.contentDocument, n = d ? d.querySelectorAll('.hg-card[data-card-id] .hg-card-text, .hg-card[data-card-id] .hg-nw-preview').length : 0;
+          if (n && Date.now() - t0 > 2500) {
+            apprCollect(b).forEach(function (it) {
+              if (it.kind !== 'native' || it.day !== day || it.text) return;
+              var sn = snapNativeCard(d, b, day, it.cid);
+              if (sn && sn.text) apprPut(b, day, it.cid, { text: sn.text, label: sn.label, slot: sn.slot, post: sn.post, type: sn.type, snapAt: Date.now() });
+            });
+            finish(true); return;
+          }
+        } catch (e) {}
+        if (Date.now() - t0 > 30000) finish(false);
+      }, 900);
+      ifr.src = href;
+      document.body.appendChild(ifr);
+    }
+    /* ---------- Calendar inside For later: collapsed by default, remembered per browser, count of scheduled posts on the bar ---------- */
+    var CAL_KEY = 'drafts-hub-cal-open';
+    function calWanted(b) { try { var v = JSON.parse(localStorage.getItem(CAL_KEY) || '{}') || {}; return v[b] === true; } catch (e) { return false; } }
+    function calSave(b, on) { try { var v = JSON.parse(localStorage.getItem(CAL_KEY) || '{}') || {}; v[b] = !!on; localStorage.setItem(CAL_KEY, JSON.stringify(v)); } catch (e) {} }
+    function calCount(doc, b) {
+      var its = readLater(doc, b), n = 0;
+      Object.keys(its).forEach(function (u) {
+        var it = its[u];
+        if (it && (Number(it.savedAt) || 0) > (Number(it.removedAt) || 0) && /^\d{4}-\d{2}-\d{2}$/.test(String(it.planDay || ''))) n++;
+      });
+      return n;
+    }
+    function calBadge(doc, host, after, n) {
+      var bd = host.querySelector('.hub-cal-count'), t = '(' + n + ')';
+      if (!bd) {
+        bd = mkEl(doc, 'span', 'hub-cal-count', t);
+        if (after && after.parentNode === host) host.insertBefore(bd, after.nextSibling); else host.appendChild(bd);
+      }
+      if (bd.textContent !== t) bd.textContent = t;
+      var ti = n + ' scheduled';
+      if (bd.title !== ti) bd.title = ti;
+      return bd;
+    }
+    function applyCalendar(b) {
+      var doc = iframeDoc(frames[b]); if (!doc || !doc.body) return;
+      var fl = null, all = doc.querySelectorAll('section.hg-forlater');
+      for (var i = 0; i < all.length; i++) if (!all[i].classList.contains('hub-approved')) { fl = all[i]; break; }
+      if (!fl) return;
+      var n = calCount(doc, b), nat = fl.querySelector('.plan-cal-toggle');
+      if (!doc.__hubCalWired) {                         // remember what the user does on the board's own calendar toggle
+        doc.__hubCalWired = true;
+        doc.addEventListener('click', function (e) {
+          var t = e.target && e.target.closest ? e.target.closest('.plan-cal-toggle') : null;
+          if (!t || doc.__hubCalAuto) return;
+          setTimeout(function () { calSave(b, t.getAttribute('aria-expanded') === 'true' || (t.parentNode && t.parentNode.getAttribute('data-cal-open') === 'true')); }, 30);
+        }, true);
+      }
+      if (nat) {                                        // Hugeicons + LinkedIn already have a calendar toggle: add the number, keep their collapse
+        calBadge(doc, nat, nat.querySelector('.plan-cal-title'), n);
+        if (!doc.__hubCalInit) {
+          doc.__hubCalInit = true;
+          var isOpen = nat.getAttribute('aria-expanded') === 'true';
+          if (calWanted(b) !== isOpen) { doc.__hubCalAuto = true; try { nat.click(); } catch (e) {} setTimeout(function () { doc.__hubCalAuto = false; }, 80); }
+        }
+        return;
+      }
+      var cal = fl.querySelector('.plan-cal');          // Siam + Noman: calendar is always drawn; add a collapse bar
+      if (!cal) return;
+      var open = calWanted(b);
+      if (doc.body.getAttribute('data-hub-cal') !== (open ? 'open' : 'closed')) doc.body.setAttribute('data-hub-cal', open ? 'open' : 'closed');
+      var tg = null, kids = cal.children;
+      for (var k = 0; k < kids.length; k++) if (kids[k].classList && kids[k].classList.contains('hub-cal-toggle')) tg = kids[k];
+      if (!tg) {
+        tg = mkEl(doc, 'button', 'hub-cal-toggle');
+        tg.type = 'button'; tg.title = 'Show or hide the planning calendar';
+        var chev = mkEl(doc, 'span', 'hub-cal-chev', '\u25b8'); chev.setAttribute('aria-hidden', 'true');
+        tg.appendChild(chev);
+        tg.appendChild(mkEl(doc, 'span', 'hub-cal-title', 'Calendar'));
+        tg.addEventListener('pointerdown', function (e) { e.stopPropagation(); });
+        tg.addEventListener('click', function (e) {
+          e.preventDefault(); e.stopPropagation();
+          var now = !calWanted(b); calSave(b, now);
+          doc.body.setAttribute('data-hub-cal', now ? 'open' : 'closed');
+          tg.setAttribute('aria-expanded', now ? 'true' : 'false');
+        });
+        var inbox = cal.querySelector(':scope > .plan-inbox');
+        if (inbox) cal.insertBefore(tg, inbox.nextSibling); else cal.insertBefore(tg, cal.firstChild);
+      }
+      if (tg.getAttribute('aria-expanded') !== (open ? 'true' : 'false')) tg.setAttribute('aria-expanded', open ? 'true' : 'false');
+      calBadge(doc, tg, tg.querySelector('.hub-cal-title'), n);
+    }
+    var CAL_CSS = '.hub-cal-toggle{display:flex;align-items:center;gap:8px;width:100%;box-sizing:border-box;margin:8px 0 6px;padding:8px 12px;border:1px solid rgba(128,128,128,.35);border-radius:10px;background:transparent;color:inherit;font:inherit;font-size:13px;font-weight:600;text-align:left;cursor:pointer}' +
+      '.hub-cal-toggle:hover,.hub-cal-toggle:focus-visible{background:rgba(128,128,128,.1);outline:none}' +
+      '.hub-cal-toggle .hub-cal-chev{display:inline-block;transition:transform .18s ease}' +
+      '.hub-cal-toggle[aria-expanded="true"] .hub-cal-chev{transform:rotate(90deg)}' +
+      '.hub-cal-count{font-weight:500;opacity:.75;margin-left:2px;white-space:nowrap}' +
+      '.plan-cal-toggle .hub-cal-count{margin-left:6px}' +
+      '.plan-cal-toggle .plan-cal-count{display:none!important}' +
+      'body[data-hub-cal="closed"] .plan-cal > .plan-nav,body[data-hub-cal="closed"] .plan-cal > .plan-scroll,body[data-hub-cal="closed"] .plan-cal > .plan-hold{display:none!important}';
+    function apprMissing(it) {
+      if (it.open) return 'Hidden on the board \u2014 show hidden cards to load its text';
+      var k = it.b + '|' + it.day;
+      if (apprFill.none[k]) return 'Card text unavailable \u2014 that day\u2019s page is no longer published';
+      return (apprFill.tried[k] && !apprFill.busy && apprFill.q.indexOf(k) < 0) ? 'Text not loaded \u2014 open ' + dayShort(it.day) + ' once' : 'Loading card text\u2026';
     }
     function dayShort(d) { var p = String(d).split('-'); var MO = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']; return p.length === 3 ? (+p[2]) + ' ' + MO[+p[1] - 1] : String(d); }
     function apprOpenState(b) { try { var v = JSON.parse(localStorage.getItem(APPR_OPEN_KEY) || '{}') || {}; return v[b] !== false; } catch (e) { return true; } }
@@ -1546,6 +1731,7 @@
       listEl.querySelectorAll('.hub-appr-item[data-expanded="true"]').forEach(function (x) { expanded[x.getAttribute('data-hub-appr-key')] = 1; });
       listEl.textContent = '';
       if (!items.length) { listEl.appendChild(mkEl(doc, 'p', 'hub-appr-empty', 'No approved cards yet. Approve a card (gem) and it stays listed here.')); return; }
+      apprQueueBackfill(b, items);
       items.forEach(function (it) {
         var el = apprItemEl(doc, b, it);
         if (expanded[el.getAttribute('data-hub-appr-key')]) el.querySelector('.saved-card-toggle').click();
@@ -1556,8 +1742,8 @@
       '.hub-approved .hub-appr-gemicon{display:inline-flex;align-items:center;color:#22d3ee}' +
       '.hub-approved[data-open="true"] > .hg-forlater-toggle > svg:first-child{transform:rotate(90deg)}' +
       '.hub-approved > .hg-forlater-toggle > svg:first-child{transition:transform .18s ease}' +
-      '.hub-approved .hub-appr-list{display:flex;flex-direction:column;gap:8px;padding:6px 12px 12px}' +
-      '.hub-approved .hub-appr-list[hidden]{display:none}' +
+      '.hub-approved .hub-appr-list{display:flex!important;flex-direction:row!important;flex-wrap:wrap!important;align-items:flex-start!important;gap:10px!important;padding:6px 12px 12px!important;box-sizing:border-box}' +
+      '.hub-approved .hub-appr-list[hidden]{display:none!important}' +
       '.hub-approved .hub-appr-item{position:relative}' +
       '.hub-approved .hub-appr-empty{margin:4px 2px;font-size:12.5px;opacity:.65}' +
       '.hub-approved .hub-appr-gem[aria-pressed="true"]{color:#22d3ee}';
@@ -1694,6 +1880,7 @@
     }
 
     MINE_CSS += APPR_CSS;
+    MINE_CSS += CAL_CSS;
 
     /* ---------- local stores (cache). Items are never removed: deletes are tombstones {deleted:true,updatedAt} ---------- */
     function readSlotsStore() {
@@ -2155,7 +2342,7 @@
       return svg;
     }
     /* ---- For later: the board's own store (same key/shape its React For-later box and sync use) ---- */
-    function boardLaterKey(boardId) { return boardId === 'hugeicons' ? 'hugeicons-forlater' : 'board-forlater'; }
+    function boardLaterKey(boardId) { return { hugeicons: 'hugeicons-forlater', noman: 'board-forlater', linkedin: 'masum-li-forlater', siam: 'siam:masum:shared-v1:board-forlater' }[boardId] || 'board-forlater'; }
     function readLater(doc, boardId) {
       try {
         var v = JSON.parse(doc.defaultView.localStorage.getItem(boardLaterKey(boardId)) || 'null');
@@ -2919,6 +3106,14 @@
       remove: function (board, day, id) { removeSlot(board, day, id); },
       apply: function () { tabIds().forEach(function (b) { if (loaded[b]) { try { applyMoves(b); } catch (e) {} } }); },
       sync: function () { return syncNow('api'); },
+      // DoT self-rating from code: id = DoT slot id or DoT card id (mine-...). stars 0-5 (0 clears), why = one-line reason. Never touches the boss's own stars.
+      rateSelf: function (board, day, id, stars, why) {
+        var fn = function (o) { var cur = o.self || { s: 0, why: '' }; if (stars != null) cur.s = Math.max(0, Math.min(5, Number(stars) | 0)); if (why != null) cur.why = String(why); cur.at = Date.now(); o.self = cur; };
+        var ok = patchSlot(board, day, id, fn, { label: 'self' });
+        if (!ok) { var ms = readMineStore().slots; Object.keys(ms).forEach(function (bk) { if (bk.indexOf(board + '::' + day + '::') === 0 && patchMine(bk, id, fn, { label: 'self' })) ok = true; }); }
+        if (ok && loaded[board]) { try { applyMoves(board); } catch (e) {} }
+        return ok;
+      },
       status: function () { return { ok: hubSync.lastOk, error: hubSync.lastErr, configured: !!hubSync.creds, busy: hubSync.busy }; }
     };
     window.addEventListener('storage', function (e) {
@@ -2931,8 +3126,8 @@
     // It is only ever typed into a board's own password form, same-origin, once per gate.
     var SSO_PW = "";
     var ssoOn = typeof SSO_PW === 'string' && SSO_PW.length > 0 && SSO_PW.indexOf('__HUB_' + 'PW') !== 0;
-    function ssoDrive(id) {
-      var w = iframeWin(frames[id]);
+    function ssoDrive(id) { ssoDriveWin(iframeWin(frames[id])); }
+    function ssoDriveWin(w) {
       var doc = null;
       try { doc = w && w.document; } catch (e) { doc = null; }
       if (!doc || !doc.querySelector) return;
@@ -4246,6 +4441,7 @@ function fbRenderMd(model) {
       syncUndoButtons(id);
       try { apprReconcileOpenDay(id); apprRefreshNative(id); applyApproved(id); } catch (eA) {}
       try { applyDayTabs(id); } catch (eD) {}
+      try { applyCalendar(id); } catch (eC) {}
       var list = activeMoves();
       var inbound = list.filter(function (m) { return m.to === id; });
       var outbound = list.filter(function (m) { return m.from === id; });
