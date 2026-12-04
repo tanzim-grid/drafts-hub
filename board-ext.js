@@ -1,5 +1,5 @@
 /* Drafts Hub board extras for direct board links: DoT cards, + Add more slots, DoT self-rating, Approved bar, 7-day tabs, undo, cloud sync.
-   Version b36959589f built 2026-12-04 11:09Z from the hub source. No secrets in this file: the cloud client config
+   Version 35eb72339c built 2026-12-04 12:51Z from the hub source. No secrets in this file: the cloud client config
    is read from the board page itself at runtime. If this file fails to load or throws, the board works exactly as before. */
 (function () {
   try {
@@ -9,7 +9,7 @@
     if (!id) return;
     try { if (window.top !== window && /^\/drafts-hub(\/|$)/.test(window.top.location.pathname)) return; } catch (eTop) {}   // inside the hub: the hub applies the same extras itself
     try { if (window.top !== window && /hub-snap/.test(location.hash)) return; } catch (eSnap) {}   // hidden snapshot frame used by the Approved bar: stay out of it
-    window.__hubExtLoaded = id; window.__hubExtVersion = 'b36959589f';
+    window.__hubExtLoaded = id; window.__hubExtVersion = '35eb72339c';
     window.__HUB_EXT_BOARD__ = id;
     window.__HUB_EXT_CSS__ = ".hub-drag-layer{ position:fixed;inset:0;z-index:40; cursor:grabbing; background:transparent; } .hub-drag-ghost{ position:fixed;z-index:50;pointer-events:none; width:min(320px,70vw); max-height:140px;overflow:hidden; padding:10px 12px; border-radius:12px; background:#1a1d24ee; color:#f0f2f6; border:1px solid rgba(255,255,255,.14); box-shadow:0 16px 40px #00000066; font:600 12.5px/1.4 Inter,ui-sans-serif,system-ui,sans-serif; opacity:.96; } .hub-drag-ghost small{display:block;color:#8e98aa;font-weight:560;margin-bottom:4px} .hub-edge{ position:fixed;top:0;bottom:0;width:60px;z-index:45; pointer-events:none;opacity:0;transition:opacity .18s ease; display:flex;align-items:center;justify-content:center; } .hub-edge.is-armed{opacity:1} .hub-edge-left{left:0;background:linear-gradient(to right, color-mix(in srgb, var(--hub-focus) 38%, transparent), transparent)} .hub-edge-right{right:0;background:linear-gradient(to left, color-mix(in srgb, var(--hub-focus) 38%, transparent), transparent)} .hub-edge-arrow{ width:32px;height:32px;border-radius:999px; display:flex;align-items:center;justify-content:center; background:color-mix(in srgb, var(--hub-focus) 88%, #111); color:#082026;font:700 22px/1 Inter,ui-sans-serif,system-ui,sans-serif; box-shadow:0 6px 18px #00000055; } .hub-toast{ position:fixed;left:50%;bottom:24px;transform:translateX(-50%); z-index:60;display:none;align-items:center;gap:10px; max-width:min(520px,calc(100vw - 24px)); padding:10px 12px 10px 14px;border-radius:12px; background:#1a1d24f2;color:#f0f2f6; border:1px solid rgba(255,255,255,.12); box-shadow:0 12px 32px #00000066; font:600 13px/1.35 Inter,ui-sans-serif,system-ui,sans-serif; } .hub-toast.is-on{display:flex} .hub-toast button{ appearance:none;border:0;background:var(--hub-focus);color:#082026; font:700 12px/1 Inter,ui-sans-serif,system-ui,sans-serif; padding:6px 10px;border-radius:8px;cursor:pointer;white-space:nowrap; } body.hub-dragging{cursor:grabbing} body.hub-dragging .hub-dock{z-index:46} body.hub-dragging .hub-frame{pointer-events:none} .hub-move-popover{ position:fixed; z-index:80; min-width:180px; max-width:min(260px,calc(100vw - 16px)); padding:4px; border-radius:10px; background:var(--hub-sel-bg,#1a1d24f5); color:var(--hub-sel-color,#f0f2f6); border:1px solid var(--hub-pill-border-color,rgba(255,255,255,.14)); box-shadow:0 16px 36px #00000059, var(--hub-pill-shadow,none); font:600 13px/1.3 Inter,ui-sans-serif,system-ui,sans-serif; } .hub-move-popover[hidden]{display:none !important} .hub-move-popover button{ display:block;width:100%;text-align:left; appearance:none;border:0;background:transparent; color:inherit;font:inherit;padding:8px 10px;border-radius:7px;cursor:pointer; } .hub-move-popover button:hover:not(:disabled), .hub-move-popover button:focus-visible:not(:disabled){background:var(--hub-tab-hover-bg,rgba(255,255,255,.1));outline:none} .hub-move-popover button:disabled{opacity:.42;cursor:default}";
   } catch (e0) { return; }
@@ -1555,20 +1555,101 @@
        loaded in a hidden same-origin frame, the board's own approve button is pressed there (so its own save + cloud sync run), then the frame goes away. */
     var apprGone = {}, apprJobs = [], apprJobBusy = false;
     function apprIsGone(b, uid) { var t = apprGone[b + '|' + uid]; return !!t && Date.now() - t < 120000; }
+    /* Direct approval write (siam / noman / linkedin): the card's `approved` flag is changed in the board's own store
+       (Siam: its BoardSync outbox; Noman + LinkedIn: the board_state row, compare-and-swap) WITHOUT loading that day's page.
+       The old hidden-frame route silently failed for days with no published page (Noman: everything before the day index),
+       for hidden cards (no approve button is rendered) and on slow loads; the card was then rolled back = "it returns". */
+    function apprFlagsLeft(e) {
+      return Object.keys(e).some(function (k) { return k === 'note' ? String(e.note || '').trim() !== '' : !!e[k]; });
+    }
+    function apprBagSet(bag, cid, on) {
+      var n = {}; Object.keys(bag || {}).forEach(function (k) { n[k] = bag[k]; });
+      var e = {}; Object.keys(n[cid] || {}).forEach(function (k) { e[k] = n[cid][k]; });
+      if (on) { e.approved = true; if (e.note === undefined) e.note = ''; n[cid] = e; }
+      else { delete e.approved; if (apprFlagsLeft(e)) n[cid] = e; else delete n[cid]; }
+      return n;
+    }
+    function apprSiamSet(day, cid, on) {
+      var w = iframeWin(frames.siam);
+      if (!w || !w.BoardSync || !w.BoardSync.readFeedback || !w.BoardSync.storage) return Promise.resolve(false);
+      return Promise.resolve(w.BoardSync.readFeedback(day)).then(function (fb) {
+        if (typeof fb === 'string') { try { fb = JSON.parse(fb); } catch (e) { fb = null; } }
+        if (fb && fb.feedback && typeof fb.feedback === 'object') fb = fb.feedback;
+        if (!fb || typeof fb !== 'object') fb = {};
+        if (!!(fb[cid] && fb[cid].approved) === !!on) return true;
+        w.BoardSync.storage.setItem('board-feedback-' + day, JSON.stringify(apprBagSet(fb, cid, !!on)));
+        try { w.BoardSync.flush(); } catch (e) {}
+        try { w.dispatchEvent(new w.Event('masum:remote')); } catch (e) {}
+        var t0 = Date.now(), okey = 'siam:masum:shared-v1:outbox-v1';
+        return new Promise(function (resolve) {
+          (function wait() {
+            var q = []; try { q = JSON.parse(w.localStorage.getItem(okey) || '[]') || []; } catch (e) {}
+            if (!q.some(function (x) { return x && x.day === day && x.kind === 'feedback' && x.item === cid; })) { resolve(true); return; }
+            if (Date.now() - t0 > 20000) { resolve(true); return; }      // stays in the board's durable outbox and syncs when it can
+            setTimeout(wait, 400);
+          })();
+        });
+      }).then(function (ok) { return ok; }, function () { return false; });
+    }
+    function apprCloudSet(b, day, cid, on, n) {
+      n = n || 0;
+      if (!ensureCreds()) return Promise.resolve(false);
+      var row = ROW_PRE[b] + day, key = FB_PRE[b] + 'feedback-' + day;
+      return sbReq('board_state?day=eq.' + encodeURIComponent(row) + '&select=state,updated_at', null, 12000).then(function (rows) {
+        var r = rows && rows[0]; if (!r || !r.state || typeof r.state !== 'object') return false;
+        var st = r.state, slot = (st.values && typeof st.values === 'object') ? 'values' : (st.state && typeof st.state === 'object' ? 'state' : 'values');
+        var map = st[slot] || {}, raw = map[key], fb = fbJ(raw);
+        if (!fb || typeof fb !== 'object') fb = {};
+        if (!!(fb[cid] && fb[cid].approved) === !!on) return true;
+        var ns = {}; Object.keys(st).forEach(function (k) { ns[k] = st[k]; });
+        ns[slot] = {}; Object.keys(map).forEach(function (k) { ns[slot][k] = map[k]; });
+        var nb = apprBagSet(fb, cid, !!on);
+        ns[slot][key] = typeof raw === 'object' && raw ? nb : JSON.stringify(nb);
+        var ts = new Date(Math.max(Date.now(), (Date.parse(r.updated_at) || 0) + 1)).toISOString();
+        ns.savedAt = ts;
+        return sbReq('board_state?day=eq.' + encodeURIComponent(row) + '&updated_at=eq.' + encodeURIComponent(r.updated_at),
+          { method: 'PATCH', headers: { Prefer: 'return=representation' }, body: JSON.stringify({ state: ns, updated_at: ts }) }, 12000).then(function (res) {
+            if (res && res.length) return true;
+            if (n < 3) return apprCloudSet(b, day, cid, on, n + 1);       // someone else wrote the row meanwhile: re-read and retry
+            return false;
+          });
+      }).then(function (ok) {
+        if (!ok) return false;
+        try {                                                             // this browser's cached copy of that day must not push the old flag back
+          var lk = FB_PRE[b] + 'feedback-' + day, lv = JSON.parse(localStorage.getItem(lk) || 'null');
+          if (lv && typeof lv === 'object' && !!(lv[cid] && lv[cid].approved) !== !!on) localStorage.setItem(lk, JSON.stringify(apprBagSet(lv, cid, !!on)));
+        } catch (e) {}
+        try { var w = iframeWin(frames[b]); if (w && w.BoardSync && w.BoardSync.pull) w.BoardSync.pull(); } catch (e) {}
+        return true;
+      }, function () { return false; });
+    }
     function setNativeApproved(b, day, cid, on) {
       var key = b + '|' + day + ':' + cid, doc = iframeDoc(frames[b]);
       if (doc && mineDayKey(doc) === day) {
         var btn = null;
         try { btn = doc.querySelector('.hg-card[data-card-id="' + cid + '"]:not(.hub-dot-card) .hg-approve-button'); } catch (e) {}
-        if (!btn) { showToast('That card is hidden on the board \u2014 show hidden cards to change its approval.'); return; }
-        if ((btn.getAttribute('aria-pressed') === 'true') !== on) btn.click();
-        setTimeout(function () { try { apprRefreshNative(b, true); applyApproved(b); } catch (e) {} }, 400);
-        return;
+        if (btn) {
+          if ((btn.getAttribute('aria-pressed') === 'true') !== on) btn.click();
+          setTimeout(function () { try { apprRefreshNative(b, true); applyApproved(b); } catch (e) {} }, 400);
+          return;
+        }
+        if (b === 'hugeicons') { showToast('That card is hidden on the board \u2014 show hidden cards to change its approval.'); return; }
       }
       if (on) delete apprGone[key]; else apprGone[key] = Date.now();
       apprPut(b, day, cid, { on: !!on });
       if (apprNat[b] && apprNat[b].keys) { if (on) apprNat[b].keys[day + ':' + cid] = true; else delete apprNat[b].keys[day + ':' + cid]; }
       applyApproved(b);
+      if (b !== 'hugeicons') {
+        (b === 'siam' ? apprSiamSet(day, cid, !!on) : apprCloudSet(b, day, cid, !!on)).then(function (ok) {
+          if (!ok) {
+            delete apprGone[key];
+            try { apprPut(b, day, cid, { on: !on }); } catch (e) {}
+            showToast('Could not ' + (on ? 'approve' : 'unapprove') + ' that card \u2014 check the connection and try again.');
+          }
+          if (loaded[b]) { try { apprRefreshNative(b, true); applyApproved(b); } catch (e) {} }
+        });
+        return;
+      }
       apprJobs.push({ b: b, day: day, cid: cid, on: !!on, tries: 0 });
       apprJobNext();
     }
