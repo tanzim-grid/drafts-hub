@@ -1,5 +1,5 @@
 /* Drafts Hub board extras for direct board links: DoT cards, + Add more slots, DoT self-rating, Approved bar, 7-day tabs, undo, cloud sync.
-   Version 1e960958d1 built 2026-12-05 05:22Z from the hub source. No secrets in this file: the cloud client config
+   Version a2e5572aa5 built 2026-12-05 06:11Z from the hub source. No secrets in this file: the cloud client config
    is read from the board page itself at runtime. If this file fails to load or throws, the board works exactly as before. */
 (function () {
   try {
@@ -9,7 +9,7 @@
     if (!id) return;
     try { if (window.top !== window && /^\/drafts-hub(\/|$)/.test(window.top.location.pathname)) return; } catch (eTop) {}   // inside the hub: the hub applies the same extras itself
     try { if (window.top !== window && /hub-snap/.test(location.hash)) return; } catch (eSnap) {}   // hidden snapshot frame used by the Approved bar: stay out of it
-    window.__hubExtLoaded = id; window.__hubExtVersion = '1e960958d1';
+    window.__hubExtLoaded = id; window.__hubExtVersion = 'a2e5572aa5';
     window.__HUB_EXT_BOARD__ = id;
     window.__HUB_EXT_CSS__ = ".hub-drag-layer{ position:fixed;inset:0;z-index:40; cursor:grabbing; background:transparent; } .hub-drag-ghost{ position:fixed;z-index:50;pointer-events:none; width:min(320px,70vw); max-height:140px;overflow:hidden; padding:10px 12px; border-radius:12px; background:#1a1d24ee; color:#f0f2f6; border:1px solid rgba(255,255,255,.14); box-shadow:0 16px 40px #00000066; font:600 12.5px/1.4 Inter,ui-sans-serif,system-ui,sans-serif; opacity:.96; } .hub-drag-ghost small{display:block;color:#8e98aa;font-weight:560;margin-bottom:4px} .hub-edge{ position:fixed;top:0;bottom:0;width:60px;z-index:45; pointer-events:none;opacity:0;transition:opacity .18s ease; display:flex;align-items:center;justify-content:center; } .hub-edge.is-armed{opacity:1} .hub-edge-left{left:0;background:linear-gradient(to right, color-mix(in srgb, var(--hub-focus) 38%, transparent), transparent)} .hub-edge-right{right:0;background:linear-gradient(to left, color-mix(in srgb, var(--hub-focus) 38%, transparent), transparent)} .hub-edge-arrow{ width:32px;height:32px;border-radius:999px; display:flex;align-items:center;justify-content:center; background:color-mix(in srgb, var(--hub-focus) 88%, #111); color:#082026;font:700 22px/1 Inter,ui-sans-serif,system-ui,sans-serif; box-shadow:0 6px 18px #00000055; } .hub-toast{ position:fixed;left:50%;bottom:24px;transform:translateX(-50%); z-index:60;display:none;align-items:center;gap:10px; max-width:min(520px,calc(100vw - 24px)); padding:10px 12px 10px 14px;border-radius:12px; background:#1a1d24f2;color:#f0f2f6; border:1px solid rgba(255,255,255,.12); box-shadow:0 12px 32px #00000066; font:600 13px/1.35 Inter,ui-sans-serif,system-ui,sans-serif; } .hub-toast.is-on{display:flex} .hub-toast button{ appearance:none;border:0;background:var(--hub-focus);color:#082026; font:700 12px/1 Inter,ui-sans-serif,system-ui,sans-serif; padding:6px 10px;border-radius:8px;cursor:pointer;white-space:nowrap; } body.hub-dragging{cursor:grabbing} body.hub-dragging .hub-dock{z-index:46} body.hub-dragging .hub-frame{pointer-events:none} .hub-move-popover{ position:fixed; z-index:80; min-width:180px; max-width:min(260px,calc(100vw - 16px)); padding:4px; border-radius:10px; background:var(--hub-sel-bg,#1a1d24f5); color:var(--hub-sel-color,#f0f2f6); border:1px solid var(--hub-pill-border-color,rgba(255,255,255,.14)); box-shadow:0 16px 36px #00000059, var(--hub-pill-shadow,none); font:600 13px/1.3 Inter,ui-sans-serif,system-ui,sans-serif; } .hub-move-popover[hidden]{display:none !important} .hub-move-popover button{ display:block;width:100%;text-align:left; appearance:none;border:0;background:transparent; color:inherit;font:inherit;padding:8px 10px;border-radius:7px;cursor:pointer; } .hub-move-popover button:hover:not(:disabled), .hub-move-popover button:focus-visible:not(:disabled){background:var(--hub-tab-hover-bg,rgba(255,255,255,.1));outline:none} .hub-move-popover button:disabled{opacity:.42;cursor:default}";
   } catch (e0) { return; }
@@ -1276,6 +1276,8 @@
             var nextWant = oi + 1 < order.length ? order[oi + 1] : addBtn;
             if (order[oi].nextElementSibling !== nextWant) grid.insertBefore(order[oi], nextWant);
           }
+          if (slotIsRated(slotEl)) { if (slotEl.getAttribute('data-hub-slot-rated') !== 'true') slotEl.setAttribute('data-hub-slot-rated', 'true'); }
+          else if (slotEl.hasAttribute('data-hub-slot-rated')) slotEl.removeAttribute('data-hub-slot-rated');
         })(slots[i], i);
       }
       guardDotCollapse(doc);
@@ -2355,15 +2357,47 @@
       if (hct && !hct.querySelector('.hub-pb-calhint')) hct.appendChild(mkEl(doc, 'span', 'hub-pb-calhint hub-pb-own', 'Expand to schedule Approved & For later cards by date'));
     }
     /* ---- a slot whose cards are ALL hidden collapses into one row with "Unhide all" ---- */
+    function slotIsRated(s) {
+      if (!s) return false;
+      if (s.querySelector('.hg-rated')) return true;
+      var btns = s.querySelectorAll('button');
+      for (var i = 0; i < btns.length; i++) if (/^\s*Reopen\s*$/.test(btns[i].textContent || '')) return true;
+      return false;
+    }
+    function nativeHiddenCount(s) {
+      var n = 0, btns = s.querySelectorAll('button');
+      for (var i = 0; i < btns.length; i++) {
+        var m = /^\s*(?:Show|Hide) hidden\s*\((\d+)\)\s*$/.exec(btns[i].textContent || '');
+        if (m) { n = +m[1]; break; }
+      }
+      return n;
+    }
+    function cardIsHidden(c) {
+      if (!c) return false;
+      if (c.classList.contains('is-hidden') || c.classList.contains('hub-dot-hidden')) return true;
+      var vis = c.style && c.style.visibility;
+      if (vis === 'hidden') return true;
+      try { if (getComputedStyle(c).visibility === 'hidden') return true; } catch (e) {}
+      return false;
+    }
     function applyHiddenSlots(b) {
       var doc = iframeDoc(frames[b]); if (!doc || !doc.body) return;
       var slots = doc.querySelectorAll('.hg-slot');
       for (var i = 0; i < slots.length; i++) {
-        var s = slots[i], hid = 0, vis = 0, cards = s.querySelectorAll('.hg-card');
+        var s = slots[i], hid = 0, vis = 0, natHidDom = 0, cards = s.querySelectorAll('.hg-card');
+        if (slotIsRated(s)) {
+          if (s.getAttribute('data-hub-slot-rated') !== 'true') s.setAttribute('data-hub-slot-rated', 'true');
+          if (s.hasAttribute('data-hub-allhidden')) s.removeAttribute('data-hub-allhidden');
+          var stale = s.querySelector('.hub-hs-strip'); if (stale) stale.remove();
+          continue;
+        } else if (s.hasAttribute('data-hub-slot-rated')) s.removeAttribute('data-hub-slot-rated');
         for (var j = 0; j < cards.length; j++) {
           var c = cards[j]; if (c.closest('.hg-slot') !== s || c.closest('.hub-hs-strip')) continue;
-          if (c.classList.contains('is-hidden') || c.classList.contains('hub-dot-hidden') || c.style.visibility === 'hidden') hid++; else vis++;
+          if (cardIsHidden(c)) { hid++; if (!c.classList.contains('hub-dot-card')) natHidDom++; }
+          else vis++;
         }
+        var natBtn = nativeHiddenCount(s);
+        if (natBtn > natHidDom) hid += natBtn - natHidDom;
         var revealed = s.querySelector('.hg-show-hidden-row[aria-pressed="true"], .hg-show-hidden-toggle[aria-pressed="true"]');
         var all = !revealed && vis === 0 && hid > 0;
         var strip = s.querySelector('.hub-hs-strip');
@@ -2379,7 +2413,7 @@
             e.preventDefault(); e.stopPropagation();
             var list = [], nb = slot.querySelector('[data-hidden-row-strip] button'); if (nb) list.push(nb);
             slot.querySelectorAll('.hg-card').forEach(function (cd) {
-              if (!(cd.classList.contains('is-hidden') || cd.classList.contains('hub-dot-hidden') || cd.style.visibility === 'hidden')) return;
+              if (!cardIsHidden(cd)) return;
               var u = cd.querySelector('.hub-dot-unhide') || Array.prototype.filter.call(cd.querySelectorAll('button'), function (x) { return /unhide/i.test((x.getAttribute('aria-label') || '') + ' ' + (x.title || '') + ' ' + x.textContent); })[0];
               if (u) list.push(u);
             });
@@ -2529,7 +2563,7 @@
       '.hub-pb-date{display:flex;align-items:center;gap:6px;padding:6px 10px;font-size:12.5px;opacity:.9}.hub-pb-date input{font:inherit;color:inherit;background:transparent;border:1px solid rgba(128,128,128,.4);border-radius:6px;padding:2px 4px;color-scheme:light dark}' +
       '@media (max-width:640px){.hub-pb .hub-pb-grid{grid-template-columns:minmax(0,1fr)}.hub-pb .hub-pb-grid > .plan-inbox{grid-column:1;grid-row:2}.hub-pb .hub-pb-grid > section.hub-approved::after{display:none}}' +
       /* all-hidden slot */
-      '.hg-slot[data-hub-allhidden="true"] .hg-card,.hg-slot[data-hub-allhidden="true"] .hg-card-grid,.hg-slot[data-hub-allhidden="true"] [data-hidden-row-strip],.hg-slot[data-hub-allhidden="true"] .hub-add-tile{display:none!important}' +
+      '.hg-slot[data-hub-allhidden="true"] .hg-card,.hg-slot[data-hub-allhidden="true"] .hg-card-grid,.hg-slot[data-hub-allhidden="true"] [data-hidden-row-strip],.hg-slot[data-hub-allhidden="true"] .hub-add-tile{display:none!important}.hg-slot[data-hub-slot-rated] .hub-dot-card,.hg-slot[data-hub-slot-rated] .hub-add-tile,.hg-slot[data-hub-slot-rated] .hub-dot-grid{display:none!important}' +
       '.hub-hs-strip{display:flex!important;align-items:center;justify-content:space-between;gap:10px;margin:8px 0 4px;padding:9px 12px;border:1px dashed rgba(128,128,128,.45);border-radius:12px;font-size:12.5px;opacity:.9}' +
       '.hub-hs-strip .hub-hs-text{opacity:.8}.hub-hs-strip .hub-hs-unhide{min-height:28px;padding:0 12px;font-size:12px}' +
       /* date picker */
