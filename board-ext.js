@@ -1,5 +1,5 @@
 /* Drafts Hub board extras for direct board links: DoT cards, + Add more slots, DoT self-rating, Approved bar, 7-day tabs, undo, cloud sync.
-   Version c7b4bb082f built 2026-12-05 01:09Z from the hub source. No secrets in this file: the cloud client config
+   Version 1e960958d1 built 2026-12-05 05:22Z from the hub source. No secrets in this file: the cloud client config
    is read from the board page itself at runtime. If this file fails to load or throws, the board works exactly as before. */
 (function () {
   try {
@@ -9,7 +9,7 @@
     if (!id) return;
     try { if (window.top !== window && /^\/drafts-hub(\/|$)/.test(window.top.location.pathname)) return; } catch (eTop) {}   // inside the hub: the hub applies the same extras itself
     try { if (window.top !== window && /hub-snap/.test(location.hash)) return; } catch (eSnap) {}   // hidden snapshot frame used by the Approved bar: stay out of it
-    window.__hubExtLoaded = id; window.__hubExtVersion = 'c7b4bb082f';
+    window.__hubExtLoaded = id; window.__hubExtVersion = '1e960958d1';
     window.__HUB_EXT_BOARD__ = id;
     window.__HUB_EXT_CSS__ = ".hub-drag-layer{ position:fixed;inset:0;z-index:40; cursor:grabbing; background:transparent; } .hub-drag-ghost{ position:fixed;z-index:50;pointer-events:none; width:min(320px,70vw); max-height:140px;overflow:hidden; padding:10px 12px; border-radius:12px; background:#1a1d24ee; color:#f0f2f6; border:1px solid rgba(255,255,255,.14); box-shadow:0 16px 40px #00000066; font:600 12.5px/1.4 Inter,ui-sans-serif,system-ui,sans-serif; opacity:.96; } .hub-drag-ghost small{display:block;color:#8e98aa;font-weight:560;margin-bottom:4px} .hub-edge{ position:fixed;top:0;bottom:0;width:60px;z-index:45; pointer-events:none;opacity:0;transition:opacity .18s ease; display:flex;align-items:center;justify-content:center; } .hub-edge.is-armed{opacity:1} .hub-edge-left{left:0;background:linear-gradient(to right, color-mix(in srgb, var(--hub-focus) 38%, transparent), transparent)} .hub-edge-right{right:0;background:linear-gradient(to left, color-mix(in srgb, var(--hub-focus) 38%, transparent), transparent)} .hub-edge-arrow{ width:32px;height:32px;border-radius:999px; display:flex;align-items:center;justify-content:center; background:color-mix(in srgb, var(--hub-focus) 88%, #111); color:#082026;font:700 22px/1 Inter,ui-sans-serif,system-ui,sans-serif; box-shadow:0 6px 18px #00000055; } .hub-toast{ position:fixed;left:50%;bottom:24px;transform:translateX(-50%); z-index:60;display:none;align-items:center;gap:10px; max-width:min(520px,calc(100vw - 24px)); padding:10px 12px 10px 14px;border-radius:12px; background:#1a1d24f2;color:#f0f2f6; border:1px solid rgba(255,255,255,.12); box-shadow:0 12px 32px #00000066; font:600 13px/1.35 Inter,ui-sans-serif,system-ui,sans-serif; } .hub-toast.is-on{display:flex} .hub-toast button{ appearance:none;border:0;background:var(--hub-focus);color:#082026; font:700 12px/1 Inter,ui-sans-serif,system-ui,sans-serif; padding:6px 10px;border-radius:8px;cursor:pointer;white-space:nowrap; } body.hub-dragging{cursor:grabbing} body.hub-dragging .hub-dock{z-index:46} body.hub-dragging .hub-frame{pointer-events:none} .hub-move-popover{ position:fixed; z-index:80; min-width:180px; max-width:min(260px,calc(100vw - 16px)); padding:4px; border-radius:10px; background:var(--hub-sel-bg,#1a1d24f5); color:var(--hub-sel-color,#f0f2f6); border:1px solid var(--hub-pill-border-color,rgba(255,255,255,.14)); box-shadow:0 16px 36px #00000059, var(--hub-pill-shadow,none); font:600 13px/1.3 Inter,ui-sans-serif,system-ui,sans-serif; } .hub-move-popover[hidden]{display:none !important} .hub-move-popover button{ display:block;width:100%;text-align:left; appearance:none;border:0;background:transparent; color:inherit;font:inherit;padding:8px 10px;border-radius:7px;cursor:pointer; } .hub-move-popover button:hover:not(:disabled), .hub-move-popover button:focus-visible:not(:disabled){background:var(--hub-tab-hover-bg,rgba(255,255,255,.1));outline:none} .hub-move-popover button:disabled{opacity:.42;cursor:default}";
   } catch (e0) { return; }
@@ -354,6 +354,7 @@
         iframe.id = 'frame-' + tab.id;
         iframe.setAttribute('title', tab.label + ' drafts');
         iframe.setAttribute('referrerpolicy', 'no-referrer');
+        iframe.setAttribute('allow', 'clipboard-write; web-share');
         iframe.setAttribute('role', 'tabpanel');
         iframe.setAttribute('aria-labelledby', 'tab-' + tab.id);
         iframe.addEventListener('error', function () {
@@ -1663,6 +1664,7 @@
         try { if (href && href !== '#') { url = new URL(href, doc.baseURI); url.hash = 'hub-snap'; } } catch (e) {}
         if (!url) { apprJobFail(job, 'that day\u2019s page is no longer published'); return; }
         var ifr = document.createElement('iframe'), t0 = Date.now(), timer = 0, done = false, clicked = 0;
+        ifr.setAttribute('allow', 'clipboard-write; web-share');
         ifr.setAttribute('aria-hidden', 'true'); ifr.tabIndex = -1; ifr.title = 'hub-approve';
         ifr.style.cssText = 'position:fixed;left:-12000px;top:0;width:1100px;height:900px;border:0;opacity:0;pointer-events:none';
         function end(ok, why) {
@@ -1792,6 +1794,7 @@
     }
     function apprFillRun(b, day, href) {
       var ifr = document.createElement('iframe'), t0 = Date.now(), timer = 0, finished = false;
+      ifr.setAttribute('allow', 'clipboard-write; web-share');
       ifr.setAttribute('aria-hidden', 'true'); ifr.tabIndex = -1; ifr.title = 'hub-snapshot';
       ifr.style.cssText = 'position:fixed;left:-12000px;top:0;width:1100px;height:900px;border:0;opacity:0;pointer-events:none';
       function finish(ok) {
@@ -1913,9 +1916,13 @@
       for (var i = 0; i < all.length; i++) if (!all[i].closest('.hub-approved')) { fl = all[i]; break; }
       if (!fl) return;
       var sec = doc.querySelector('section.hub-approved');
+      clearTimeout(doc.__hubPbT); doc.__hubPbT = setTimeout(function () { try { withPreservedScroll(doc, function () { applyPlanBox(b); }); } catch (e) {} }, 30);
       var items = apprCollect(b);
+      doc.__hubApprKeys = items.map(function (x) { return x.day + ':' + x.cid; });
+      var pbSch = pbScheduled(doc, b);
+      items = items.filter(function (x) { return !pbSch[x.day + ':' + x.cid]; });
       var sig = items.map(function (x) { return x.b + x.day + x.cid + (x.text ? x.text.length : 0) + (x.post || '').length + (x.open ? 1 : 0); }).join(',');
-      var open = apprOpenState(b);
+      var open = true;
       if (!sec) {
         sec = mkEl(doc, 'section', 'hg-forlater hub-approved');
         sec.setAttribute('aria-label', 'Approved');
@@ -1924,18 +1931,18 @@
         var srcT = fl.querySelector('.hg-forlater-toggle');
         var chev = srcT && srcT.querySelector('svg');
         if (chev) tgl.appendChild(chev.cloneNode(true)); else tgl.appendChild(mkEl(doc, 'span', 'hub-appr-chev', '\u203a'));
-        var gi = mkEl(doc, 'i', 'hg-ico hub-appr-gemicon'); gi.setAttribute('aria-hidden', 'true'); gi.innerHTML = GEM_ICON;
+        var gi = mkEl(doc, 'i', 'hg-ico hub-appr-gemicon'); gi.setAttribute('aria-hidden', 'true'); gi.innerHTML = PB_TICK;
         tgl.appendChild(gi);
         tgl.appendChild(mkEl(doc, 'span', null, 'Approved'));
         tgl.appendChild(mkEl(doc, 'span', 'hg-forlater-count', '(0)'));
+        tgl.appendChild(mkEl(doc, 'span', 'hub-pb-hint', 'Drag here or onto Calendar'));
         tgl.addEventListener('pointerdown', function (e) { e.stopPropagation(); });
         tgl.addEventListener('click', function (e) {
           e.preventDefault(); e.stopPropagation();
-          var now = sec.getAttribute('data-open') !== 'true';
-          apprSetOpen(b, now); paintOpen(now);
+          paintOpen(true);
         });
         sec.appendChild(tgl);
-        var list = mkEl(doc, 'div', 'hg-forlater-list hub-appr-list');
+        var list = mkEl(doc, 'div', 'hub-appr-list');
         sec.appendChild(list);
       }
       function paintOpen(on) {
@@ -1943,7 +1950,9 @@
         var t = sec.querySelector('.hub-appr-toggle'); if (t) t.setAttribute('aria-expanded', on ? 'true' : 'false');
         var l = sec.querySelector('.hub-appr-list'); if (l) l.hidden = !on;
       }
-      if (fl.nextElementSibling !== sec) fl.parentNode.insertBefore(sec, fl.nextSibling);
+      var pbG = pbGrid(fl);
+      if (pbG) { if (sec.parentNode !== pbG) pbG.insertBefore(sec, pbG.firstChild); }
+      else if (!fl.contains(sec) && fl.nextElementSibling !== sec) fl.parentNode.insertBefore(sec, fl.nextSibling);
       if (sec.getAttribute('data-open') !== (open ? 'true' : 'false')) paintOpen(open);
       var cnt = sec.querySelector('.hg-forlater-count'), ct = '(' + items.length + ')';
       if (cnt && cnt.textContent !== ct) cnt.textContent = ct;
@@ -1953,7 +1962,7 @@
       var expanded = {};
       listEl.querySelectorAll('.hub-appr-item[data-expanded="true"]').forEach(function (x) { expanded[x.getAttribute('data-hub-appr-key')] = 1; });
       listEl.textContent = '';
-      if (!items.length) { listEl.appendChild(mkEl(doc, 'p', 'hub-appr-empty', 'No approved cards yet. Approve a card (gem) and it stays listed here.')); return; }
+      if (!items.length) { listEl.appendChild(mkEl(doc, 'p', 'hub-appr-empty', 'No approved cards yet. Approve a card (gem) or drag one here.')); return; }
       apprQueueBackfill(b, items);
       items.forEach(function (it) {
         var el = apprItemEl(doc, b, it);
@@ -2104,8 +2113,444 @@
       cur.parentNode.replaceChild(nn, cur);
     }
 
+    /* ---------- Shared planning box (Approved | For later | Calendar), all-hidden slot collapse, date picker (Dec 5) ---------- */
+    var PB_KEY = 'drafts-hub-pb-collapsed';
+    var PB_TICK = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true" style="display:block"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.8"/><path d="M8 12.4l2.7 2.7L16.2 9.6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+    var PB_BOOK = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true" style="display:block"><path d="M6.5 3.5h11a1 1 0 0 1 1 1V21l-6.5-4.2L5.5 21V4.5a1 1 0 0 1 1-1z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>';
+    var PB_CAL = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true" style="display:block"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5" stroke="currentColor" stroke-width="1.8"/><path d="M3.5 10h17M8 3v4M16 3v4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
+    var PB_UPDN = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" aria-hidden="true" style="display:block"><path d="M7 9.5l5-5 5 5M7 14.5l5 5 5-5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+    function pbStop(e) { e.stopPropagation(); }
+    function pbCollapsed(b) { try { return !!(JSON.parse(localStorage.getItem(PB_KEY) || '{}') || {})[b]; } catch (e) { return false; } }
+    function pbSetCollapsed(b, on) { try { var v = JSON.parse(localStorage.getItem(PB_KEY) || '{}') || {}; v[b] = !!on; localStorage.setItem(PB_KEY, JSON.stringify(v)); } catch (e) {} }
+    function pbFl(doc) { var all = doc.querySelectorAll('section.hg-forlater:not(.hub-approved)'); for (var i = 0; i < all.length; i++) if (!all[i].closest('.hub-approved')) return all[i]; return null; }
+    function pbGrid(fl) {
+      if (!fl || !fl.classList.contains('hub-pb')) return null;
+      var ib = fl.querySelector('.plan-inbox[data-plan-day=""]');
+      return ib ? ib.parentNode : fl.querySelector('.plan-cal');
+    }
+    function pbScheduled(doc, b) {
+      var its = readLater(doc, b), m = {};
+      Object.keys(its).forEach(function (u) { var it = its[u]; if (it && (Number(it.savedAt) || 0) > (Number(it.removedAt) || 0) && /^\d{4}-\d{2}-\d{2}$/.test(String(it.planDay || ''))) m[u] = 1; });
+      return m;
+    }
+    function pbTheme(doc) {
+      var app = doc.querySelector('.hg-app'), light = !!(app && app.classList.contains('hg-light'));
+      if (!app) { try { light = isLightColor(getComputedStyle(doc.body).backgroundColor); } catch (e) {} }
+      var v = light ? 'light' : 'dark';
+      if (doc.documentElement.getAttribute('data-hub-theme') !== v) doc.documentElement.setAttribute('data-hub-theme', v);
+    }
+    function pbSub(doc, kind, icon, title, hint) {
+      var h = mkEl(doc, 'div', 'hub-pb-sub hub-pb-own hub-pb-sub-' + kind);
+      var ic = mkEl(doc, 'i', 'hub-pb-ico'); ic.innerHTML = icon; h.appendChild(ic);
+      h.appendChild(mkEl(doc, 'span', 'hub-pb-subtitle', title));
+      h.appendChild(mkEl(doc, 'span', 'hub-pb-n', '(0)'));
+      h.appendChild(mkEl(doc, 'span', 'hub-pb-hint', hint));
+      return h;
+    }
+    function pbSetText(el, t) { if (el && el.textContent !== t) el.textContent = t; }
+    function pbCardInfo(b, art) {
+      if (art.classList.contains('hub-appr-item')) {
+        var k = (art.getAttribute('data-hub-appr-key') || '').split('|'), it = null;
+        apprCollect(b).forEach(function (x) { if (x.day === k[1] && String(x.cid) === k[2]) it = x; });
+        return it ? { kind: 'appr', it: it, day: it.day, cid: String(it.cid) } : null;
+      }
+      var uid = art.getAttribute('data-forlater-uid') || '', mid = art.getAttribute('data-hub-move-id');
+      if (mid || /^hub:/.test(uid)) return { kind: 'move', mid: mid || uid.slice(4) };
+      var p = uid.indexOf(':'); if (p < 0) return null;
+      return { kind: 'later', uid: uid, day: uid.slice(0, p), cid: uid.slice(p + 1) };
+    }
+    function pbApprove(b, day, cid, on) {
+      var ms = readMineStore().slots, found = null;
+      Object.keys(ms).forEach(function (bk) { var pr = bk.split('::'); if (pr[0] !== b || pr[1] !== day) return; (ms[bk] || []).forEach(function (x) { if (x && !x.deleted && mineCid(bk, x) === cid) found = { bk: bk, id: x.id }; }); });
+      if (found) { mineSetFlag(b, found.bk, found.id, 'a', on); return; }
+      var us = null;
+      (readSlotsStore().slots[b + '::' + day] || []).forEach(function (sl) {
+        if (!sl || sl.deleted) return;
+        ['D'].concat((sl.variants || []).map(function (v, i) { return String(i + 1); })).forEach(function (k) { if (cardIdOf(sl, k) === cid) us = { sid: sl.id, key: k }; });
+      });
+      if (us) { setFlag(b, day, us.sid, us.key, 'a', on); applyMoves(b); return; }
+      var doc = iframeDoc(frames[b]), nb = null;
+      if (b === 'hugeicons' && doc && mineDayKey(doc) === day) {   // Hugeicons' approve button does not expose aria-pressed: compare with the Approved list
+        try { nb = doc.querySelector('.hg-card[data-card-id="' + cid + '"]:not(.hub-dot-card) .hg-approve-button'); } catch (e) {}
+        if (nb) {
+          if (((doc.__hubApprKeys || []).indexOf(day + ':' + cid) >= 0) !== !!on) nb.click();
+          setTimeout(function () { try { apprRefreshNative(b, true); applyApproved(b); } catch (e) {} }, 400);
+          return;
+        }
+      }
+      setNativeApproved(b, day, cid, on);
+    }
+    /* dest: 'appr' | 'later' | 'YYYY-MM-DD' */
+    function pbMoveTo(b, art, dest) {
+      var doc = art.ownerDocument, info = pbCardInfo(b, art), now = Date.now();
+      if (!info) return;
+      if (info.kind === 'move') {
+        if (dest === 'appr') { showToast('A card moved in from another board is approved on its own board.'); return; }
+        setMovePlanDay(info.mid, dest === 'later' ? '' : dest); return;
+      }
+      var appr = (doc.__hubApprKeys || []).indexOf(info.day + ':' + info.cid) >= 0;
+      if (info.kind === 'appr') {
+        var it = info.it, base = { cardId: info.cid, boardDate: info.day, slot: String(it.slot || ''), label: it.label || '', post: it.post || '', type: it.type || '', text: it.text || '' };
+        if (dest === 'appr') return;
+        var uidA = info.day + ':' + info.cid, prevA = readLater(doc, b)[uidA], inLater = prevA && (Number(prevA.savedAt) || 0) > (Number(prevA.removedAt) || 0);
+        if (dest === 'later') base.approved = false;
+        if (!(dest === 'later' && inLater && !String(prevA.planDay || ''))) writeLaterEntry(doc, b, uidA, Object.assign(base, { planDay: dest === 'later' ? '' : dest, plannedAt: now }), true);
+        if (dest === 'later') setTimeout(function () { if (it.kind === 'native') pbApprove(b, info.day, info.cid, false); else apprUnapprove(b, it); }, 350);
+      } else {
+        var cur = readLater(doc, b)[info.uid] || {};
+        var ent = { cardId: cur.cardId || info.cid, boardDate: cur.boardDate || info.day, planDay: (dest === 'appr' || dest === 'later') ? '' : dest, plannedAt: now };
+        if (dest === 'later' && appr) ent.approved = false;
+        writeLaterEntry(doc, b, info.uid, ent, true);
+        if (dest === 'appr' && !appr) pbApprove(b, info.day, info.cid, true);
+        if (dest === 'later' && appr) pbApprove(b, info.day, info.cid, false);
+      }
+      [450, 1500].forEach(function (t) { setTimeout(function () { try { applyApproved(b); applyPlanBox(b); } catch (x) {} }, t); });
+    }
+    function pbMenu(b, art, btn) {
+      var doc = art.ownerDocument, old = doc.querySelector('.hub-pb-menu');
+      if (old) { old.remove(); if (old.__for === art) return; }
+      var m = mkEl(doc, 'div', 'hub-pb-menu hub-pb-own'); m.__for = art; m.setAttribute('role', 'menu');
+      var info = pbCardInfo(b, art);
+      function opt(label, dest) {
+        var o = mkEl(doc, 'button', 'hub-pb-opt', label); o.type = 'button'; o.setAttribute('role', 'menuitem');
+        o.addEventListener('pointerdown', pbStop);
+        o.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); m.remove(); pbMoveTo(b, art, dest); });
+        m.appendChild(o);
+      }
+      if (!info || info.kind !== 'appr') opt('Move to Approved', 'appr');
+      opt('Move to For later', 'later');
+      opt('Schedule for today', dhakaToday());
+      var lab = mkEl(doc, 'label', 'hub-pb-date', 'Schedule on ');
+      var inp = doc.createElement('input'); inp.type = 'date';
+      inp.addEventListener('pointerdown', pbStop); inp.addEventListener('keydown', pbStop);
+      inp.addEventListener('change', function () { if (/^\d{4}-\d{2}-\d{2}$/.test(inp.value)) { m.remove(); pbMoveTo(b, art, inp.value); } });
+      lab.appendChild(inp); m.appendChild(lab);
+      doc.body.appendChild(m);
+      var r = btn.getBoundingClientRect(), w = doc.defaultView;
+      m.style.top = (r.bottom + w.scrollY + 4) + 'px';
+      m.style.left = Math.max(8, Math.min(r.right + w.scrollX - m.offsetWidth, w.scrollX + w.innerWidth - m.offsetWidth - 8)) + 'px';
+      setTimeout(function () {
+        doc.addEventListener('pointerdown', function h(ev) { if (!m.contains(ev.target) && ev.target !== btn) { m.remove(); doc.removeEventListener('pointerdown', h, true); } }, true);
+      }, 0);
+    }
+    function pbDragAppr(b, art, e) {
+      var doc = art.ownerDocument, sx = e.clientX, sy = e.clientY, live = false, ghost = null, over = null;
+      e.preventDefault();
+      function hov(x, y) {
+        var el = null; try { el = doc.elementFromPoint(x, y); } catch (er) {}
+        var d = el && el.closest ? el.closest('[data-plan-day]') : null;
+        if (over && over !== d) over.classList.remove('plan-over', 'is-hub-drop');
+        over = d; if (d) d.classList.add('plan-over', 'is-hub-drop');
+      }
+      function mv(ev) {
+        if (!live) {
+          if (Math.abs(ev.clientX - sx) + Math.abs(ev.clientY - sy) < 6) return;
+          live = true; ghost = art.cloneNode(true); ghost.classList.add('hub-pb-ghost', 'hub-pb-own');
+          ghost.style.cssText = 'position:fixed;pointer-events:none;z-index:99999;opacity:.92;width:' + art.offsetWidth + 'px';
+          doc.body.appendChild(ghost); art.classList.add('hub-pb-dragging');
+        }
+        ghost.style.left = (ev.clientX - 24) + 'px'; ghost.style.top = (ev.clientY - 12) + 'px';
+        hov(ev.clientX, ev.clientY); ev.preventDefault();
+      }
+      function up() {
+        doc.removeEventListener('pointermove', mv, true); doc.removeEventListener('pointerup', up, true); doc.removeEventListener('pointercancel', up, true);
+        if (ghost) ghost.remove(); art.classList.remove('hub-pb-dragging');
+        var d = over ? over.getAttribute('data-plan-day') : null;
+        if (over) over.classList.remove('plan-over', 'is-hub-drop');
+        if (live && d !== null) pbMoveTo(b, art, d === '' ? 'later' : d);
+      }
+      doc.addEventListener('pointermove', mv, true); doc.addEventListener('pointerup', up, true); doc.addEventListener('pointercancel', up, true);
+    }
+    function applyPlanBox(b) {
+      var doc = iframeDoc(frames[b]); if (!doc || !doc.body) return;
+      pbTheme(doc);
+      var fl = pbFl(doc); if (!fl) return;
+      if (!fl.classList.contains('hub-pb')) fl.classList.add('hub-pb');
+      if (fl.getAttribute('data-open') !== 'true') {      // the box is always open: idempotent open(true) where the board offers it, else one toggle click
+        var fw = doc.defaultView;
+        if (fw && fw.__hgForLater && typeof fw.__hgForLater.open === 'function') { try { fw.__hgForLater.open(true); } catch (e) {} }
+        else if (!doc.__hubPbOpening) {
+          doc.__hubPbOpening = true;
+          var tg0 = fl.querySelector(':scope > .hg-forlater-toggle'); try { if (tg0) tg0.click(); } catch (e) {}
+          setTimeout(function () { doc.__hubPbOpening = false; }, 1500);
+        }
+      }
+      var col = pbCollapsed(b);
+      if (fl.getAttribute('data-hub-pb-collapsed') !== String(col)) fl.setAttribute('data-hub-pb-collapsed', String(col));
+      var sec = doc.querySelector('section.hub-approved');
+      var cal = pbGrid(fl);
+      fl.querySelectorAll('.hub-pb-grid').forEach(function (g) { if (g !== cal) g.classList.remove('hub-pb-grid'); });
+      if (cal && !cal.classList.contains('hub-pb-grid')) cal.classList.add('hub-pb-grid');
+      if (sec && cal && sec.parentNode !== cal) cal.insertBefore(sec, cal.firstChild);
+      if (sec && sec.style.getPropertyValue('background-image') !== 'none') {   // board glass themes paint .hg-forlater with #root rules
+        ['background-color:transparent', 'background-image:none', 'backdrop-filter:none', '-webkit-backdrop-filter:none', 'box-shadow:none'].forEach(function (d) { var kv = d.split(':'); sec.style.setProperty(kv[0], kv[1], 'important'); });
+      }
+      var head = fl.querySelector(':scope > .hub-pb-head');
+      if (!head) {
+        head = mkEl(doc, 'div', 'hub-pb-head hub-pb-own');
+        ['appr', 'later', 'cal'].forEach(function (k, i) { if (i) head.appendChild(mkEl(doc, 'span', 'hub-pb-sep', '|')); head.appendChild(mkEl(doc, 'span', 'hub-pb-sum hub-pb-sum-' + k)); });
+        var cb = mkEl(doc, 'button', 'hub-pb-collapse'); cb.type = 'button';
+        cb.addEventListener('pointerdown', pbStop);
+        cb.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); pbSetCollapsed(b, !pbCollapsed(b)); applyPlanBox(b); });
+        head.appendChild(cb);
+        // The boards close For later on any outside press (a drawer). This box stays open, so tell their "is editing" check
+        // (".hg-forlater textarea") that it must not close; without it every click elsewhere collapses the box and shifts the page.
+        var keep = doc.createElement('textarea'); keep.className = 'hub-pb-keep'; keep.hidden = true; keep.tabIndex = -1;
+        keep.setAttribute('aria-hidden', 'true'); keep.disabled = true;
+        head.appendChild(keep);
+        fl.insertBefore(head, fl.firstChild);
+      }
+      var inbox = cal && cal.querySelector(':scope > .plan-inbox');
+      var ak = {}; (doc.__hubApprKeys || []).forEach(function (u) { ak[u] = 1; });
+      var arts = fl.querySelectorAll('.hg-forlater-item');
+      for (var i = 0; i < arts.length; i++) {
+        var art = arts[i];
+        if (art.classList.contains('hub-pb-ghost')) continue;
+        var isA = art.classList.contains('hub-appr-item');
+        if (!isA) {
+          var dup = !!(inbox && art.parentNode === inbox && ak[art.getAttribute('data-forlater-uid') || '']);
+          if (art.hasAttribute('data-hub-pb-dup') !== dup) { if (dup) art.setAttribute('data-hub-pb-dup', ''); else art.removeAttribute('data-hub-pb-dup'); }
+          var isAp = !!ak[art.getAttribute('data-forlater-uid') || ''];
+          if (art.hasAttribute('data-hub-pb-appr') !== isAp) { if (isAp) art.setAttribute('data-hub-pb-appr', ''); else art.removeAttribute('data-hub-pb-appr'); }
+        } else if (!art.querySelector(':scope > .hub-pb-grip')) {
+          var gp = mkEl(doc, 'span', 'hub-pb-grip hub-pb-own'); gp.title = 'Drag onto For later or a calendar day';
+          gp.addEventListener('pointerdown', (function (a) { return function (e) { e.stopPropagation(); pbDragAppr(b, a, e); }; })(art));
+          art.insertBefore(gp, art.firstChild);
+        }
+        if (!art.querySelector(':scope > .hub-pb-mv')) {
+          var mvb = mkEl(doc, 'button', 'hub-pb-mv hub-pb-own', '\u21c4'); mvb.type = 'button';
+          mvb.title = 'Move to Approved, For later or a date'; mvb.setAttribute('aria-label', 'Move this card');
+          mvb.addEventListener('pointerdown', pbStop);
+          mvb.addEventListener('click', (function (a, bt) { return function (e) { e.preventDefault(); e.stopPropagation(); pbMenu(b, a, bt); }; })(art, mvb));
+          var x = art.querySelector(':scope > .hg-forlater-remove');
+          if (x) art.insertBefore(mvb, x); else art.appendChild(mvb);
+        }
+      }
+      if (!doc.__hubPbDnD) {                      // native For later / calendar card dropped onto Approved = approve it
+        doc.__hubPbDnD = true;
+        var st = null;
+        doc.addEventListener('pointerdown', function (e) {
+          var t = e.target, a = t && t.closest ? t.closest('.hub-pb .hg-forlater-item:not(.hub-appr-item)') : null;
+          st = (a && !t.closest('button:not(.saved-grip), a, input, textarea, select')) ? { a: a, x: e.clientX, y: e.clientY } : null;
+        }, true);
+        doc.addEventListener('pointerup', function (e) {
+          var s = st; st = null; if (!s) return;
+          if (Math.abs(e.clientX - s.x) + Math.abs(e.clientY - s.y) < 12) return;
+          var ap = doc.querySelector('.hub-pb section.hub-approved'); if (!ap) return;
+          var r = ap.getBoundingClientRect();
+          if (e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) setTimeout(function () { pbMoveTo(b, s.a, 'appr'); }, 60);
+        }, true);
+      }
+      var nA = sec ? sec.querySelectorAll('.hub-appr-item').length : 0;
+      var nL = inbox ? inbox.querySelectorAll(':scope > .hg-forlater-item:not([data-hub-pb-dup])').length : 0;
+      var nC = calCount(doc, b);
+      try { activeMoves().forEach(function (mm) { if (mm.to === b && /^\d{4}-\d{2}-\d{2}$/.test(String(mm.planDay || ''))) nC++; }); } catch (e) {}
+      pbSetText(head.querySelector('.hub-pb-sum-appr'), 'Approved (' + nA + ')');
+      pbSetText(head.querySelector('.hub-pb-sum-later'), 'For later (' + nL + ')');
+      pbSetText(head.querySelector('.hub-pb-sum-cal'), 'Calendar (' + nC + ')');
+      pbSetText(head.querySelector('.hub-pb-collapse'), col ? 'Expand box' : 'Collapse box');
+      var lnV = '"(' + nL + ')"';
+      if (fl.style.getPropertyValue('--hub-pb-ln') !== lnV) fl.style.setProperty('--hub-pb-ln', lnV);
+      var hct = cal && cal.querySelector(':scope > .hub-cal-toggle');
+      if (hct && !hct.querySelector('.hub-pb-calhint')) hct.appendChild(mkEl(doc, 'span', 'hub-pb-calhint hub-pb-own', 'Expand to schedule Approved & For later cards by date'));
+    }
+    /* ---- a slot whose cards are ALL hidden collapses into one row with "Unhide all" ---- */
+    function applyHiddenSlots(b) {
+      var doc = iframeDoc(frames[b]); if (!doc || !doc.body) return;
+      var slots = doc.querySelectorAll('.hg-slot');
+      for (var i = 0; i < slots.length; i++) {
+        var s = slots[i], hid = 0, vis = 0, cards = s.querySelectorAll('.hg-card');
+        for (var j = 0; j < cards.length; j++) {
+          var c = cards[j]; if (c.closest('.hg-slot') !== s || c.closest('.hub-hs-strip')) continue;
+          if (c.classList.contains('is-hidden') || c.classList.contains('hub-dot-hidden') || c.style.visibility === 'hidden') hid++; else vis++;
+        }
+        var revealed = s.querySelector('.hg-show-hidden-row[aria-pressed="true"], .hg-show-hidden-toggle[aria-pressed="true"]');
+        var all = !revealed && vis === 0 && hid > 0;
+        var strip = s.querySelector('.hub-hs-strip');
+        if (!all) { if (s.hasAttribute('data-hub-allhidden')) s.removeAttribute('data-hub-allhidden'); if (strip) strip.remove(); continue; }
+        if (!s.hasAttribute('data-hub-allhidden')) s.setAttribute('data-hub-allhidden', 'true');
+        var grid = s.querySelector('.hg-card-grid') || (cards[0] && cards[0].parentNode);
+        if (!strip && grid && grid.parentNode) {
+          strip = mkEl(doc, 'div', 'hidden-row hub-hs-strip hub-pb-own');
+          strip.appendChild(mkEl(doc, 'span', 'hub-hs-text', 'All variants hidden'));
+          var bt = mkEl(doc, 'button', 'hg-button hub-hs-unhide', '\u21bb Unhide all'); bt.type = 'button';
+          bt.addEventListener('pointerdown', pbStop);
+          bt.addEventListener('click', (function (slot) { return function (e) {
+            e.preventDefault(); e.stopPropagation();
+            var list = [], nb = slot.querySelector('[data-hidden-row-strip] button'); if (nb) list.push(nb);
+            slot.querySelectorAll('.hg-card').forEach(function (cd) {
+              if (!(cd.classList.contains('is-hidden') || cd.classList.contains('hub-dot-hidden') || cd.style.visibility === 'hidden')) return;
+              var u = cd.querySelector('.hub-dot-unhide') || Array.prototype.filter.call(cd.querySelectorAll('button'), function (x) { return /unhide/i.test((x.getAttribute('aria-label') || '') + ' ' + (x.title || '') + ' ' + x.textContent); })[0];
+              if (u) list.push(u);
+            });
+            slot.removeAttribute('data-hub-allhidden');
+            list.forEach(function (u, k) { setTimeout(function () { try { u.click(); } catch (x) {} }, k * 160); });
+            setTimeout(function () { try { applyHiddenSlots(b); } catch (x) {} }, list.length * 160 + 400);
+          }; })(s));
+          strip.appendChild(bt);
+          grid.parentNode.insertBefore(strip, grid);
+        }
+        if (strip) pbSetText(strip.querySelector('.hub-hs-text'), 'All variants hidden \u00b7 ' + hid + (hid === 1 ? ' card' : ' cards'));
+      }
+    }
+    /* ---- date picker replacing the day tabs (the tabs stay in the DOM, hidden, and are what a pick clicks) ---- */
+    function dpLabel(d, today) {
+      if (d === today) return 'Today';
+      var y = new Date(Date.parse(today + 'T12:00:00Z') - 86400000).toISOString().slice(0, 10);
+      if (d === y) return 'Yesterday';
+      return new Date(d + 'T12:00:00Z').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' });
+    }
+    function applyDayPicker(b) {
+      var doc = iframeDoc(frames[b]); if (!doc || !doc.body) return;
+      var nav = doc.querySelector('.hg-day-tabs[data-hub-days]'); if (!nav) return;
+      var as = nav.querySelectorAll('a.hg-day-tab[data-hub-day]'); if (!as.length) return;
+      var today = dhakaToday(), days = [], active = '';
+      for (var i = 0; i < as.length; i++) { var d0 = as[i].getAttribute('data-hub-day'); days.push(d0); if (as[i].getAttribute('aria-current') === 'page') active = d0; }
+      days.sort(); if (!active) active = days[days.length - 1];
+      var dp = nav.nextElementSibling;
+      if (!dp || !dp.classList.contains('hub-daypick')) {
+        dp = mkEl(doc, 'div', 'hub-daypick hub-pb-own'); dp.setAttribute('data-open', 'false');
+        var pill = mkEl(doc, 'button', 'hub-dp-pill'); pill.type = 'button'; pill.setAttribute('aria-haspopup', 'listbox'); pill.setAttribute('aria-expanded', 'false');
+        var ci = mkEl(doc, 'i', 'hub-dp-ico'); ci.innerHTML = PB_CAL; pill.appendChild(ci);
+        pill.appendChild(mkEl(doc, 'span', 'hub-dp-cur'));
+        var ch = mkEl(doc, 'i', 'hub-dp-chev'); ch.innerHTML = PB_UPDN; pill.appendChild(ch);
+        var pop = mkEl(doc, 'div', 'hub-dp-pop');
+        pop.appendChild(mkEl(doc, 'div', 'hub-dp-hint', 'Scroll or drag up for older'));
+        var list = mkEl(doc, 'div', 'hub-dp-list'); list.setAttribute('role', 'listbox'); list.setAttribute('aria-label', 'Board dates');
+        pop.appendChild(list); dp.appendChild(pill); dp.appendChild(pop);
+        var closeT = 0;
+        var setOpen = function (on) {
+          clearTimeout(closeT);
+          if ((dp.getAttribute('data-open') === 'true') === on) return;
+          dp.setAttribute('data-open', on ? 'true' : 'false'); pill.setAttribute('aria-expanded', on ? 'true' : 'false');
+          if (on) { var sel = list.querySelector('[aria-selected="true"]'); list.style.scrollBehavior = 'auto'; list.scrollTop = list.scrollHeight; if (sel && sel.offsetTop < list.scrollTop) list.scrollTop = sel.offsetTop - 4; list.style.scrollBehavior = ''; }
+        };
+        dp.addEventListener('pointerenter', function (e) { if (e.pointerType === 'mouse') setOpen(true); });
+        dp.addEventListener('pointerleave', function (e) { if (e.pointerType === 'mouse') { clearTimeout(closeT); closeT = setTimeout(function () { setOpen(false); }, 260); } });
+        pill.addEventListener('pointerdown', pbStop);
+        pill.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); setOpen(dp.getAttribute('data-open') !== 'true'); });
+        doc.addEventListener('pointerdown', function (e) { if (!dp.contains(e.target)) setOpen(false); }, true);
+        doc.addEventListener('keydown', function (e) { if (e.key === 'Escape') setOpen(false); });
+        var drag = null, moved = false;                  // press and drag up = older (mouse/pen); touch scrolls natively
+        list.addEventListener('pointerdown', function (e) {
+          e.stopPropagation(); moved = false;
+          if (e.pointerType === 'touch') return;
+          drag = { y: e.clientY, top: list.scrollTop, id: e.pointerId };
+        });
+        list.addEventListener('pointermove', function (e) {
+          if (!drag) return;
+          var dy = e.clientY - drag.y;
+          if (!moved && Math.abs(dy) > 4) { moved = true; try { list.setPointerCapture(drag.id); } catch (x) {} list.classList.add('is-drag'); }
+          if (moved) { list.style.scrollBehavior = 'auto'; list.scrollTop = drag.top + dy; e.preventDefault(); }
+        });
+        var endDrag = function () { if (drag) { drag = null; list.classList.remove('is-drag'); list.style.scrollBehavior = ''; } };
+        list.addEventListener('pointerup', endDrag); list.addEventListener('pointercancel', endDrag);
+        list.addEventListener('click', function (e) {
+          e.preventDefault(); e.stopPropagation();
+          if (moved) { moved = false; return; }
+          var it = e.target.closest && e.target.closest('.hub-dp-item'); if (!it) return;
+          var d = it.getAttribute('data-day');
+          setOpen(false);
+          if (it.getAttribute('aria-selected') === 'true') return;
+          var a = doc.querySelector('.hg-day-tabs a.hg-day-tab[data-hub-day="' + d + '"]');
+          if (a) a.click();
+        }, true);
+        nav.parentNode.insertBefore(dp, nav.nextSibling);
+      }
+      var sig = days.join(',') + '|' + active + '|' + today;
+      if (dp.getAttribute('data-sig') === sig) return;
+      dp.setAttribute('data-sig', sig);
+      pbSetText(dp.querySelector('.hub-dp-cur'), dpLabel(active, today));
+      var l = dp.querySelector('.hub-dp-list'); l.textContent = '';
+      days.forEach(function (d) {
+        var b2 = mkEl(doc, 'button', 'hub-dp-item'); b2.type = 'button'; b2.setAttribute('role', 'option'); b2.setAttribute('data-day', d);
+        b2.setAttribute('aria-selected', d === active ? 'true' : 'false');
+        b2.appendChild(mkEl(doc, 'span', 'hub-dp-lbl', dpLabel(d, today)));
+        if (d === today) b2.appendChild(mkEl(doc, 'span', 'hub-dp-now', 'NOW'));
+        l.appendChild(b2);
+      });
+    }
+    var PB_CSS =
+      'section.hg-forlater.hub-pb{border:1px solid rgba(128,128,128,.32)!important;border-radius:16px!important;padding:0!important;margin-top:12px}' +
+      '.hub-pb > .hg-forlater-toggle{display:none!important}' +
+      '.hub-pb-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:12px 16px;font-size:13.5px;font-weight:650;line-height:1.3}' +
+      '.hub-pb-sep{opacity:.3;font-weight:400}' +
+      '.hub-pb-sum-appr{color:#16a34a}.hub-pb-sum-later{color:#d97706}' +
+      'html[data-hub-theme="dark"] .hub-pb-sum-appr{color:#4ade80}html[data-hub-theme="dark"] .hub-pb-sum-later{color:#fbbf24}' +
+      '.hub-pb-collapse{margin-left:auto;background:none;border:0;padding:2px 4px;color:inherit;opacity:.72;font:inherit;font-size:12.5px;font-weight:600;text-decoration:underline;text-underline-offset:3px;cursor:pointer}' +
+      '.hub-pb-collapse:hover,.hub-pb-collapse:focus-visible{opacity:1;outline:none}' +
+      '.hub-pb[data-hub-pb-collapsed="true"] > :not(.hub-pb-head){display:none!important}' +
+      '.hub-pb > .hg-forlater-list{display:block!important;padding:0 14px 14px!important;margin:0!important}' +
+      '.hub-pb .hub-pb-grid{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:28px;row-gap:12px}' +
+      '.hub-pb .hub-pb-grid > *{grid-column:1 / -1}' +
+      '.hub-pb .hub-pb-grid > section.hub-approved{grid-column:1;grid-row:1;position:relative}' +
+      '.hub-pb .hub-pb-grid > .plan-inbox{grid-column:2;grid-row:1}' +
+      '.hub-pb .hub-pb-grid > section.hub-approved::after{content:"";position:absolute;top:6px;bottom:6px;right:-15px;width:1px;background:rgba(128,128,128,.38)}' +
+      'section.hg-forlater.hub-pb .hub-pb-grid > section.hg-forlater.hub-approved.hub-approved,section.hg-forlater.hub-pb .hub-pb-grid > .plan-inbox.plan-inbox,#root .hg-app section.hg-forlater.hub-pb .hub-pb-grid > section.hg-forlater.hub-approved,#root .hg-app section.hg-forlater.hub-pb .hub-pb-grid > .plan-inbox{margin:0!important;border:1.5px dashed rgba(128,128,128,.42)!important;border-radius:12px!important;padding:10px!important;min-height:120px;background:transparent!important;box-shadow:none!important;display:flex!important;flex-direction:column!important;gap:8px!important;align-items:stretch!important;align-content:stretch!important;height:auto!important;max-height:none!important}' +
+      '.hub-pb .plan-inbox > .plan-caption{display:none!important}' +
+      '.hub-pb .hub-pb-grid > .plan-inbox::before{content:"For later  " var(--hub-pb-ln, "(0)");order:-2;display:block!important;position:static!important;min-height:18px;padding:0 2px 0 25px!important;margin:0!important;border:0!important;background:url("data:image/svg+xml;utf8,<svg xmlns=%27http://www.w3.org/2000/svg%27 width=%2716%27 height=%2716%27 viewBox=%270 0 24 24%27 fill=%27none%27><path d=%27M6.5 3.5h11a1 1 0 0 1 1 1V21l-6.5-4.2L5.5 21V4.5a1 1 0 0 1 1-1z%27 stroke=%27%23d97706%27 stroke-width=%271.8%27 stroke-linejoin=%27round%27/></svg>") no-repeat 2px 50%/16px 16px!important;font-size:13.5px;font-weight:700;line-height:18px;white-space:pre;opacity:1!important;width:auto!important;height:auto!important;inset:auto!important;transform:none!important}' +
+      '.hub-pb .hub-pb-grid > .plan-inbox::after{content:"Unscheduled \\00b7  drag onto Approved or Calendar";order:-1;display:block!important;position:static!important;margin:-4px 0 2px!important;padding:0 2px!important;border:0!important;background:none!important;font-size:11.5px;font-weight:500;opacity:.6!important;width:auto!important;height:auto!important;inset:auto!important;transform:none!important}' +
+      '.hub-pb .hub-pb-grid > .plan-inbox > .hg-forlater-item[data-approved]{display:none!important}' +
+      '.hub-pb .hub-approved > .hub-appr-toggle,.hub-pb-sub{display:flex!important;align-items:center;gap:7px;flex-wrap:wrap;width:100%;margin:0!important;padding:0 2px 2px!important;background:none!important;border:0!important;box-shadow:none!important;color:inherit;font:inherit;font-size:13.5px;font-weight:700;text-align:left;cursor:default}' +
+      '.hub-pb .hub-appr-toggle > svg:first-child,.hub-pb .hub-appr-chev{display:none!important}' +
+      '.hub-pb .hub-appr-gemicon{color:#16a34a!important}html[data-hub-theme="dark"] .hub-pb .hub-appr-gemicon{color:#4ade80!important}' +
+      '.hub-pb-sub-later .hub-pb-ico{display:inline-flex;color:#d97706}html[data-hub-theme="dark"] .hub-pb-sub-later .hub-pb-ico{color:#fbbf24}' +
+      '.hub-pb .hub-approved .hg-forlater-count,.hub-pb-n{font-weight:600;opacity:.75}' +
+      '.hub-pb-hint{flex-basis:100%;font-size:11.5px;font-weight:500;opacity:.6}' +
+      '.hub-pb .hub-approved .hub-appr-list{display:flex!important;flex-direction:column!important;flex-wrap:nowrap!important;gap:8px!important;padding:0!important;margin:0!important}' +
+      '.hub-pb .hub-approved .plan-cal,.hub-pb .hub-appr-empty{font-size:12px!important}.hub-pb .hub-approved .plan-cal{display:none!important}' +
+      '.hub-pb .plan-inbox > .hg-forlater-empty{font-size:12px;opacity:.65;margin:2px}' +
+      '.hub-pb .hg-forlater-item[data-hub-pb-dup]{display:none!important}' +
+      /* one compact card style for Approved, For later and calendar cards */
+      '.hub-pb .hg-forlater-item{position:relative!important;box-sizing:border-box!important;width:auto!important;max-width:none!important;height:auto!important;min-height:0!important;aspect-ratio:auto!important;margin:0!important;padding:15px 62px 9px 11px!important;border:1px solid rgba(128,128,128,.32)!important;border-radius:10px!important;box-shadow:none!important;display:block!important;font-size:12.5px!important;line-height:1.4!important;overflow:hidden!important;transform:none!important}' +
+      '.hub-pb .hg-forlater-item.hub-appr-item,.hub-pb .hg-forlater-item[data-approved],.hub-pb .hg-forlater-item[data-hub-pb-appr],#root .hg-app .hub-pb .hg-forlater-item.hub-appr-item,#root .hg-app .hub-pb .hg-forlater-item[data-approved],html body .hub-pb article.hg-forlater-item.hub-appr-item{border:1.5px solid #22c55e!important}' +
+      '.hub-pb .hg-forlater-item > .saved-grip,.hub-pb .hub-pb-grip{position:absolute!important;top:5px!important;left:50%!important;right:auto!important;bottom:auto!important;transform:translateX(-50%)!important;display:block!important;width:34px!important;height:5px!important;min-width:0!important;min-height:0!important;padding:0!important;margin:0!important;border:0!important;border-radius:3px!important;background:rgba(128,128,128,.45)!important;box-shadow:none!important;cursor:grab;touch-action:none;font-size:0!important;opacity:1!important;z-index:2}' +
+      '.hub-pb .hg-forlater-item > .saved-grip > *{display:none!important}' +
+      '.hub-pb .hg-forlater-item:not(.hub-appr-item):not(:has(> .saved-grip))::before{content:"";position:absolute;top:5px;left:50%;transform:translateX(-50%);width:34px;height:5px;border-radius:3px;background:rgba(128,128,128,.45)}' +
+      '.hub-pb .hg-forlater-item .saved-card-toggle{display:grid!important;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:3px 6px;width:100%!important;height:auto!important;min-height:0!important;margin:0!important;padding:0!important;background:none!important;border:0!important;box-shadow:none!important;text-align:left;color:inherit;cursor:pointer}' +
+      '.hub-pb .hg-forlater-item .saved-label{grid-column:1;grid-row:1;display:block!important;font-weight:700!important;font-size:12.5px!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important;min-width:0}' +
+      '.hub-pb .hg-forlater-item .saved-disclosure{grid-column:2;grid-row:1;display:inline-block!important;font-size:12px!important;opacity:.7;position:static!important}' +
+      '.hub-pb .hg-forlater-item .saved-preview{grid-column:1 / -1;display:-webkit-box!important;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden!important;white-space:normal!important;font-size:12px!important;line-height:1.4!important;opacity:.78;max-height:none!important;position:static!important}' +
+      '.hub-pb .hg-forlater-item[data-expanded="true"] .saved-preview{display:none!important}' +
+      '.hub-pb .hg-forlater-item > .hg-forlater-remove,.hub-pb .hub-pb-mv{position:absolute!important;top:6px!important;right:6px!important;left:auto!important;bottom:auto!important;width:22px!important;height:22px!important;min-width:0!important;min-height:0!important;display:inline-flex!important;align-items:center;justify-content:center;padding:0!important;margin:0!important;border:1px solid rgba(128,128,128,.3)!important;border-radius:7px!important;background:transparent!important;color:inherit!important;font-size:13px!important;line-height:1!important;opacity:.75;cursor:pointer;z-index:3;box-shadow:none!important}' +
+      '.hub-pb .hub-pb-mv{right:32px!important}' +
+      '.hub-pb .hg-forlater-item > .hg-forlater-remove:hover,.hub-pb .hub-pb-mv:hover{opacity:1;background:rgba(128,128,128,.16)!important}' +
+      '.hub-pb .plan-day .hg-forlater-item{padding:13px 52px 6px 8px!important;font-size:11.5px!important}' +
+      '.hub-pb .plan-day .hg-forlater-item .saved-preview{-webkit-line-clamp:2}' +
+      '.hub-pb .plan-day .hg-forlater-item > .hg-forlater-remove,.hub-pb .plan-day .hub-pb-mv{width:19px!important;height:19px!important;top:5px!important}.hub-pb .plan-day .hub-pb-mv{right:27px!important}' +
+      '.hub-pb-dragging{opacity:.45}.hub-pb-ghost{box-shadow:0 12px 28px rgba(0,0,0,.28)!important;border:1.5px solid #22c55e!important;border-radius:10px;background:var(--hub-pb-pop,#1b2129);color:inherit;padding:15px 62px 9px 11px;font-size:12.5px}' +
+      '.hub-pb-calhint,.hub-pb .plan-cal-toggle::after{font-weight:500;font-size:11.5px;opacity:.6;margin-left:6px}' +
+      '.hub-pb .plan-cal-toggle::after{content:"Expand to schedule Approved & For later cards by date"}' +
+      '.hub-pb .plan-cal-toggle,.hub-pb .hub-cal-toggle{flex-wrap:wrap}' +
+      '.hub-pb-menu{position:absolute;z-index:100000;min-width:200px;display:flex;flex-direction:column;gap:2px;padding:6px;border-radius:12px;border:1px solid #39424f;background:#1b2129;color:#e8ebef;box-shadow:0 14px 36px rgba(0,0,0,.35);font-size:13px}' +
+      'html[data-hub-theme="light"] .hub-pb-menu{background:#fff;color:#202124;border-color:#dcdfe4;box-shadow:0 14px 36px rgba(15,23,42,.16)}' +
+      '.hub-pb-opt{background:none;border:0;border-radius:8px;padding:8px 10px;text-align:left;color:inherit;font:inherit;cursor:pointer}' +
+      '.hub-pb-opt:hover,.hub-pb-opt:focus-visible{background:rgba(128,128,128,.16);outline:none}' +
+      '.hub-pb-date{display:flex;align-items:center;gap:6px;padding:6px 10px;font-size:12.5px;opacity:.9}.hub-pb-date input{font:inherit;color:inherit;background:transparent;border:1px solid rgba(128,128,128,.4);border-radius:6px;padding:2px 4px;color-scheme:light dark}' +
+      '@media (max-width:640px){.hub-pb .hub-pb-grid{grid-template-columns:minmax(0,1fr)}.hub-pb .hub-pb-grid > .plan-inbox{grid-column:1;grid-row:2}.hub-pb .hub-pb-grid > section.hub-approved::after{display:none}}' +
+      /* all-hidden slot */
+      '.hg-slot[data-hub-allhidden="true"] .hg-card,.hg-slot[data-hub-allhidden="true"] .hg-card-grid,.hg-slot[data-hub-allhidden="true"] [data-hidden-row-strip],.hg-slot[data-hub-allhidden="true"] .hub-add-tile{display:none!important}' +
+      '.hub-hs-strip{display:flex!important;align-items:center;justify-content:space-between;gap:10px;margin:8px 0 4px;padding:9px 12px;border:1px dashed rgba(128,128,128,.45);border-radius:12px;font-size:12.5px;opacity:.9}' +
+      '.hub-hs-strip .hub-hs-text{opacity:.8}.hub-hs-strip .hub-hs-unhide{min-height:28px;padding:0 12px;font-size:12px}' +
+      /* date picker */
+      '.hg-day-tabs[data-hub-days]{display:none!important}' +
+      '.hub-daypick{position:relative;display:inline-block;margin:10px 0 4px;z-index:40}' +
+      '.hub-dp-pill{display:inline-flex;align-items:center;gap:8px;min-height:32px;padding:0 12px;border-radius:999px;border:1px solid rgba(128,128,128,.38);background:rgba(128,128,128,.08);color:inherit;font:inherit;font-size:13px;font-weight:650;cursor:pointer}' +
+      '.hub-dp-pill:hover,.hub-dp-pill:focus-visible{background:rgba(128,128,128,.16);outline:none}' +
+      '.hub-dp-ico,.hub-dp-chev{display:inline-flex;opacity:.8}' +
+      '.hub-dp-pop{position:absolute;left:0;top:calc(100% + 6px);min-width:190px;padding:6px;border-radius:14px;border:1px solid #39424f;background:#1b2129;color:#e8ebef;box-shadow:0 16px 40px rgba(0,0,0,.35);opacity:0;transform:translateY(-6px) scale(.98);transform-origin:top left;pointer-events:none;transition:opacity .16s ease,transform .18s ease}' +
+      'html[data-hub-theme="light"] .hub-dp-pop{background:#fff;color:#202124;border-color:#dcdfe4;box-shadow:0 16px 40px rgba(15,23,42,.16)}' +
+      '.hub-daypick[data-open="true"] .hub-dp-pop{opacity:1;transform:none;pointer-events:auto}' +
+      '.hub-dp-hint{font-size:11px;opacity:.6;padding:2px 8px 6px}' +
+      '.hub-dp-list{display:flex;flex-direction:column;gap:2px;max-height:110px;overflow-y:auto;overscroll-behavior:contain;scroll-behavior:smooth;scrollbar-width:thin;touch-action:pan-y;user-select:none;-webkit-user-select:none;cursor:grab}' +
+      '.hub-dp-list.is-drag{cursor:grabbing}' +
+      '.hub-dp-item{display:flex;align-items:center;justify-content:space-between;gap:10px;flex:0 0 34px;height:34px;padding:0 10px;border:0;border-radius:9px;background:none;color:inherit;font:inherit;font-size:13px;text-align:left;cursor:pointer}' +
+      '.hub-dp-item:hover{background:rgba(128,128,128,.14)}' +
+      '.hub-dp-item[aria-selected="true"]{background:rgba(34,197,94,.16);font-weight:700}' +
+      '.hub-dp-now{font-size:10px;font-weight:800;letter-spacing:.06em;padding:2px 6px;border-radius:6px;background:#22c55e;color:#06210f}';
     MINE_CSS += APPR_CSS;
     MINE_CSS += CAL_CSS;
+    MINE_CSS += PB_CSS;
 
     /* ---------- local stores (cache). Items are never removed: deletes are tombstones {deleted:true,updatedAt} ---------- */
     function readSlotsStore() {
@@ -4644,7 +5089,7 @@ function fbRenderMd(model) {
       window.addEventListener('pointerup', end, true);
     }
 
-    var HUB_OWNED_SEL = '.hub-dot-card, .hub-uslots, .hub-move, .hub-move-menu, .hub-approved, .hub-self, .hub-add-tile, .hub-moved-item, .hr-panel, .hub-toast, .hub-move-popover, .hub-drag-ghost, .hub-drag-layer';
+    var HUB_OWNED_SEL = '.hub-pb-own, .hub-pb-menu, .hub-daypick, .hub-dot-card, .hub-uslots, .hub-move, .hub-move-menu, .hub-approved, .hub-self, .hub-add-tile, .hub-moved-item, .hr-panel, .hub-toast, .hub-move-popover, .hub-drag-ghost, .hub-drag-layer';
     function boardMutationMatters(r) {
       if (!r || r.type !== 'childList') return true;
       var t = r.target;
@@ -4671,6 +5116,9 @@ function fbRenderMd(model) {
       try { apprReconcileOpenDay(id); apprRefreshNative(id); applyApproved(id); } catch (eA) {}
       try { applyDayTabs(id); } catch (eD) {}
       try { applyCalendar(id); } catch (eC) {}
+      try { applyPlanBox(id); } catch (eP) {}
+      try { applyHiddenSlots(id); } catch (eH) {}
+      try { applyDayPicker(id); } catch (eK) {}
       var list = activeMoves();
       var inbound = list.filter(function (m) { return m.to === id; });
       var outbound = list.filter(function (m) { return m.from === id; });
