@@ -1,5 +1,5 @@
 /* Drafts Hub board extras for direct board links: DoT cards, + Add more slots, DoT self-rating, Approved bar, 7-day tabs, undo, cloud sync.
-   Version 474f3aee5f built 2026-12-06 04:40Z from the hub source. No secrets in this file: the cloud client config
+   Version 551fdda3a9 built 2026-12-06 05:38Z from the hub source. No secrets in this file: the cloud client config
    is read from the board page itself at runtime. If this file fails to load or throws, the board works exactly as before. */
 (function () {
   try {
@@ -9,7 +9,7 @@
     if (!id) return;
     try { if (window.top !== window && /^\/drafts-hub(\/|$)/.test(window.top.location.pathname)) return; } catch (eTop) {}   // inside the hub: the hub applies the same extras itself
     try { if (window.top !== window && /hub-snap/.test(location.hash)) return; } catch (eSnap) {}   // hidden snapshot frame used by the Approved bar: stay out of it
-    window.__hubExtLoaded = id; window.__hubExtVersion = '474f3aee5f';
+    window.__hubExtLoaded = id; window.__hubExtVersion = '551fdda3a9';
     window.__HUB_EXT_BOARD__ = id;
     window.__HUB_EXT_CSS__ = ".hub-drag-layer{ position:fixed;inset:0;z-index:40; cursor:grabbing; background:transparent; } .hub-drag-ghost{ position:fixed;z-index:50;pointer-events:none; width:min(320px,70vw); max-height:140px;overflow:hidden; padding:10px 12px; border-radius:12px; background:#1a1d24ee; color:#f0f2f6; border:1px solid rgba(255,255,255,.14); box-shadow:0 16px 40px #00000066; font:600 12.5px/1.4 Inter,ui-sans-serif,system-ui,sans-serif; opacity:.96; } .hub-drag-ghost small{display:block;color:#8e98aa;font-weight:560;margin-bottom:4px} .hub-edge{ position:fixed;top:0;bottom:0;width:60px;z-index:45; pointer-events:none;opacity:0;transition:opacity .18s ease; display:flex;align-items:center;justify-content:center; } .hub-edge.is-armed{opacity:1} .hub-edge-left{left:0;background:linear-gradient(to right, color-mix(in srgb, var(--hub-focus) 38%, transparent), transparent)} .hub-edge-right{right:0;background:linear-gradient(to left, color-mix(in srgb, var(--hub-focus) 38%, transparent), transparent)} .hub-edge-arrow{ width:32px;height:32px;border-radius:999px; display:flex;align-items:center;justify-content:center; background:color-mix(in srgb, var(--hub-focus) 88%, #111); color:#082026;font:700 22px/1 Inter,ui-sans-serif,system-ui,sans-serif; box-shadow:0 6px 18px #00000055; } .hub-toast{ position:fixed;left:50%;bottom:24px;transform:translateX(-50%); z-index:60;display:none;align-items:center;gap:10px; max-width:min(520px,calc(100vw - 24px)); padding:10px 12px 10px 14px;border-radius:12px; background:#1a1d24f2;color:#f0f2f6; border:1px solid rgba(255,255,255,.12); box-shadow:0 12px 32px #00000066; font:600 13px/1.35 Inter,ui-sans-serif,system-ui,sans-serif; } .hub-toast.is-on{display:flex} .hub-toast button{ appearance:none;border:0;background:var(--hub-focus);color:#082026; font:700 12px/1 Inter,ui-sans-serif,system-ui,sans-serif; padding:6px 10px;border-radius:8px;cursor:pointer;white-space:nowrap; } body.hub-dragging{cursor:grabbing} body.hub-dragging .hub-dock{z-index:46} body.hub-dragging .hub-frame{pointer-events:none} .hub-move-popover{ position:fixed; z-index:80; min-width:180px; max-width:min(260px,calc(100vw - 16px)); padding:4px; border-radius:10px; background:var(--hub-sel-bg,#1a1d24f5); color:var(--hub-sel-color,#f0f2f6); border:1px solid var(--hub-pill-border-color,rgba(255,255,255,.14)); box-shadow:0 16px 36px #00000059, var(--hub-pill-shadow,none); font:600 13px/1.3 Inter,ui-sans-serif,system-ui,sans-serif; } .hub-move-popover[hidden]{display:none !important} .hub-move-popover button{ display:block;width:100%;text-align:left; appearance:none;border:0;background:transparent; color:inherit;font:inherit;padding:8px 10px;border-radius:7px;cursor:pointer; } .hub-move-popover button:hover:not(:disabled), .hub-move-popover button:focus-visible:not(:disabled){background:var(--hub-tab-hover-bg,rgba(255,255,255,.1));outline:none} .hub-move-popover button:disabled{opacity:.42;cursor:default}";
   } catch (e0) { return; }
@@ -2361,19 +2361,50 @@
           if (x) art.insertBefore(mvb, x); else art.appendChild(mvb);
         }
       }
-      if (!doc.__hubPbDnD) {                      // native For later / calendar card dropped onto Approved = approve it
+      if (sec && !sec.getAttribute('data-hub-appr-drop')) sec.setAttribute('data-hub-appr-drop', '1');
+      if (!doc.__hubPbDnD) {                      // drop on Approved (from a slot, For later, or calendar) must approve, not land in For later
         doc.__hubPbDnD = true;
         var st = null;
+        function pbOverApproved(doc, ev) {
+          var ap = doc.querySelector('.hub-pb section.hub-approved'); if (!ap) return null;
+          var hit = null;
+          try { hit = doc.elementFromPoint(ev.clientX, ev.clientY); } catch (err) {}
+          if (hit && hit.closest && hit.closest('section.hub-approved')) return ap;
+          var r = ap.getBoundingClientRect();
+          if (!(ev.clientX >= r.left && ev.clientX <= r.right && ev.clientY >= r.top && ev.clientY <= r.bottom)) return null;
+          var dayEl = hit && hit.closest ? hit.closest('[data-plan-day]') : null;
+          if (dayEl && String(dayEl.getAttribute('data-plan-day') || '') && !ap.contains(dayEl) && !ap.contains(hit)) return null;
+          return ap;
+        }
         doc.addEventListener('pointerdown', function (e) {
-          var t = e.target, a = t && t.closest ? t.closest('.hub-pb .hg-forlater-item:not(.hub-appr-item)') : null;
-          st = (a && !t.closest('button:not(.saved-grip), a, input, textarea, select')) ? { a: a, x: e.clientX, y: e.clientY } : null;
+          var t = e.target; if (!t || !t.closest) { st = null; return; }
+          if (t.closest('a, input, textarea, select, .hub-pb-mv, .hg-forlater-remove, .hub-appr-x')) { st = null; return; }
+          var later = t.closest('.hub-pb .hg-forlater-item:not(.hub-appr-item)');
+          var slot = t.closest('.hg-card[data-card-id], .hg-card.hub-mine-card');
+          if (later && !t.closest('button:not(.saved-grip)')) st = { kind: 'later', a: later, x: e.clientX, y: e.clientY };
+          else if (slot && !slot.closest('.hub-pb') && (t.closest('.hg-grip') || t.closest('.saved-grip'))) st = { kind: 'slot', a: slot, x: e.clientX, y: e.clientY };
+          else st = null;
+        }, true);
+        doc.addEventListener('pointermove', function (e) {
+          if (!st) return;
+          var ap = doc.querySelector('.hub-pb section.hub-approved');
+          var over = pbOverApproved(doc, e);
+          if (ap) ap.classList.toggle('is-hub-drop', !!over);
         }, true);
         doc.addEventListener('pointerup', function (e) {
-          var s = st; st = null; if (!s) return;
+          var s = st; st = null;
+          var ap = doc.querySelector('.hub-pb section.hub-approved');
+          if (ap) ap.classList.remove('is-hub-drop', 'plan-over');
+          if (!s) return;
           if (Math.abs(e.clientX - s.x) + Math.abs(e.clientY - s.y) < 12) return;
-          var ap = doc.querySelector('.hub-pb section.hub-approved'); if (!ap) return;
-          var r = ap.getBoundingClientRect();
-          if (e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) setTimeout(function () { pbMoveTo(b, s.a, 'appr'); }, 60);
+          if (!pbOverApproved(doc, e)) return;
+          doc.__hubPbLastDrop = 'appr';
+          if (s.kind === 'later') setTimeout(function () { pbMoveTo(b, s.a, 'appr'); }, 60);
+          else if (s.kind === 'slot') {
+            var cid = s.a.getAttribute('data-card-id');
+            var day = mineDayKey(doc);
+            if (cid && day) setTimeout(function () { pbApprove(b, day, cid, true); try { applyApproved(b); applyPlanBox(b); } catch (x) {} }, 80);
+          }
         }, true);
       }
       var nA = sec ? sec.querySelectorAll('.hub-appr-item').length : 0;
@@ -2553,7 +2584,7 @@
       '.hub-pb .hub-pb-grid > section.hub-approved{grid-column:1;grid-row:1;position:relative}' +
       '.hub-pb .hub-pb-grid > .plan-inbox{grid-column:2;grid-row:1}' +
       '.hub-pb .hub-pb-grid > section.hub-approved::after{content:"";position:absolute;top:6px;bottom:6px;right:-15px;width:1px;background:rgba(128,128,128,.38)}' +
-      'section.hg-forlater.hub-pb .hub-pb-grid > section.hg-forlater.hub-approved.hub-approved,section.hg-forlater.hub-pb .hub-pb-grid > .plan-inbox.plan-inbox,#root .hg-app section.hg-forlater.hub-pb .hub-pb-grid > section.hg-forlater.hub-approved,#root .hg-app section.hg-forlater.hub-pb .hub-pb-grid > .plan-inbox{margin:0!important;border:1.5px dashed rgba(128,128,128,.42)!important;border-radius:12px!important;padding:10px!important;min-height:120px;background:transparent!important;box-shadow:none!important;display:flex!important;flex-direction:column!important;gap:8px!important;align-items:stretch!important;align-content:stretch!important;height:auto!important;max-height:none!important}' +
+      'section.hg-forlater.hub-pb .hub-pb-grid > section.hg-forlater.hub-approved.hub-approved,section.hg-forlater.hub-pb .hub-pb-grid > .plan-inbox.plan-inbox,#root .hg-app section.hg-forlater.hub-pb .hub-pb-grid > section.hg-forlater.hub-approved,#root .hg-app section.hg-forlater.hub-pb .hub-pb-grid > .plan-inbox{margin:0!important;border:1.5px dashed rgba(128,128,128,.42)!important;border-radius:12px!important;padding:10px!important;min-height:120px;background:transparent!important;box-shadow:none!important;display:flex!important;flex-direction:column!important;gap:8px!important;align-items:stretch!important;align-content:stretch!important;height:auto!important;max-height:none!important;min-width:0!important;max-width:100%!important;overflow:visible!important;box-sizing:border-box!important}' +
       '.hub-pb .plan-inbox > .plan-caption{display:none!important}' +
       '.hub-pb .hub-pb-grid > .plan-inbox::before{content:"For later  " var(--hub-pb-ln, "(0)");order:-2;display:block!important;position:static!important;min-height:18px;padding:0 2px 0 25px!important;margin:0!important;border:0!important;background:url("data:image/svg+xml;utf8,<svg xmlns=%27http://www.w3.org/2000/svg%27 width=%2716%27 height=%2716%27 viewBox=%270 0 24 24%27 fill=%27none%27><path d=%27M6.5 3.5h11a1 1 0 0 1 1 1V21l-6.5-4.2L5.5 21V4.5a1 1 0 0 1 1-1z%27 stroke=%27%23d97706%27 stroke-width=%271.8%27 stroke-linejoin=%27round%27/></svg>") no-repeat 2px 50%/16px 16px!important;font-size:13.5px;font-weight:700;line-height:18px;white-space:pre;opacity:1!important;width:auto!important;height:auto!important;inset:auto!important;transform:none!important}' +
       '.hub-pb .hub-pb-grid > .plan-inbox::after{content:"Unscheduled \\00b7  drag onto Approved or Calendar";order:-1;display:block!important;position:static!important;margin:-4px 0 2px!important;padding:0 2px!important;border:0!important;background:none!important;font-size:11.5px;font-weight:500;opacity:.6!important;width:auto!important;height:auto!important;inset:auto!important;transform:none!important}' +
@@ -2569,7 +2600,7 @@
       '.hub-pb .plan-inbox > .hg-forlater-empty{font-size:12px;opacity:.65;margin:2px}' +
       '.hub-pb .hg-forlater-item[data-hub-pb-dup]{display:none!important}' +
       /* one compact card style for Approved, For later and calendar cards */
-      '.hub-pb .hg-forlater-item{position:relative!important;box-sizing:border-box!important;width:auto!important;max-width:none!important;height:auto!important;min-height:0!important;aspect-ratio:auto!important;margin:0!important;padding:15px 62px 9px 11px!important;border:1px solid rgba(128,128,128,.32)!important;border-radius:10px!important;box-shadow:none!important;display:block!important;font-size:12.5px!important;line-height:1.4!important;overflow:hidden!important;transform:none!important}' +
+      '.hub-pb .hg-forlater-item{position:relative!important;box-sizing:border-box!important;width:100%!important;max-width:100%!important;min-width:0!important;height:auto!important;min-height:0!important;aspect-ratio:auto!important;margin:0!important;padding:15px 62px 9px 11px!important;border:1px solid rgba(128,128,128,.32)!important;border-radius:10px!important;box-shadow:none!important;display:block!important;font-size:12.5px!important;line-height:1.4!important;overflow:hidden!important;transform:none!important;float:none!important;inset:auto!important;left:auto!important;right:auto!important;z-index:auto!important;flex:0 0 auto!important}' +
       '.hub-pb .hg-forlater-item.hub-appr-item,.hub-pb .hg-forlater-item[data-approved],.hub-pb .hg-forlater-item[data-hub-pb-appr],#root .hg-app .hub-pb .hg-forlater-item.hub-appr-item,#root .hg-app .hub-pb .hg-forlater-item[data-approved],html body .hub-pb article.hg-forlater-item.hub-appr-item{border:1.5px solid #22c55e!important}' +
       '.hub-pb .hg-forlater-item > .saved-grip,.hub-pb .hub-pb-grip{position:absolute!important;top:5px!important;left:50%!important;right:auto!important;bottom:auto!important;transform:translateX(-50%)!important;display:block!important;width:34px!important;height:5px!important;min-width:0!important;min-height:0!important;padding:0!important;margin:0!important;border:0!important;border-radius:3px!important;background:rgba(128,128,128,.45)!important;box-shadow:none!important;cursor:grab;touch-action:none;font-size:0!important;opacity:1!important;z-index:2}' +
       '.hub-pb .hg-forlater-item > .saved-grip > *{display:none!important}' +
@@ -2614,6 +2645,16 @@
       '.hub-dp-item{display:flex;align-items:center;justify-content:space-between;gap:10px;flex:0 0 34px;height:34px;padding:0 10px;border:0;border-radius:9px;background:none;color:inherit;font:inherit;font-size:13px;text-align:left;cursor:pointer}' +
       '.hub-dp-item:hover{background:rgba(128,128,128,.14)}' +
       '.hub-dp-item[aria-selected="true"]{background:rgba(34,197,94,.16);font-weight:700}' +
+      /* Expanded For later / Approved cards stay in the list, full column width, no float or clip */
+      '.hub-pb,.hub-pb .hub-pb-grid,.hub-pb .hub-pb-grid > section.hub-approved,.hub-pb .hub-pb-grid > .plan-inbox,.hub-pb .hub-appr-list,#root .hg-app .hub-pb,#root .hg-app .hub-pb .hub-pb-grid,#root .hg-app .hub-pb .hub-appr-list{min-width:0!important;max-width:100%!important;overflow:visible!important}' +
+      '.hub-pb .plan-inbox,.hub-pb .hub-appr-list,#root .hg-app .hub-pb .plan-inbox,#root .hg-app .hub-pb .hub-appr-list{display:flex!important;flex-direction:column!important;flex-wrap:nowrap!important;align-items:stretch!important;width:100%!important;box-sizing:border-box!important}' +
+      '#root .hg-app .hub-pb .hg-forlater-item,#root .hg-app .hub-pb .plan-inbox > .hg-forlater-item,#root .hg-app .hub-pb .hub-appr-list > .hg-forlater-item,#root .hg-app .hub-pb .hg-forlater-item[data-expanded=false],#root .hg-app .hub-pb .hg-forlater-item[data-expanded=true],#root .hg-app .hub-pb .plan-day .hg-forlater-item[data-expanded=true],#root .hg-app .hub-pb .plan-day .hg-forlater-item[data-expanded=false]{position:relative!important;float:none!important;inset:auto!important;left:auto!important;right:auto!important;top:auto!important;z-index:auto!important;flex:0 0 auto!important;width:100%!important;max-width:100%!important;min-width:0!important;height:auto!important;margin:0!important;transform:none!important;box-sizing:border-box!important}' +
+      '#root .hg-app .hub-pb .hg-forlater-item[data-expanded=true],.hub-pb .hg-forlater-item[data-expanded="true"]{overflow:visible!important;padding:18px 16px 12px!important;cursor:default}' +
+      '.hub-pb .hg-forlater-item[data-expanded="true"] .saved-details,#root .hg-app .hub-pb .hg-forlater-item[data-expanded=true] .saved-details{display:flex!important;flex-direction:column!important;position:static!important;width:100%!important;max-width:100%!important;min-width:0!important;overflow:visible!important;box-sizing:border-box!important;float:none!important}' +
+      '.hub-pb .hg-forlater-item .hg-forlater-text,.hub-pb .hg-forlater-item .saved-details > *{max-width:100%!important;min-width:0!important;overflow-wrap:anywhere!important;word-break:break-word}' +
+      '.hub-pb .hg-forlater-item .hg-forlater-actions,#root .hg-app .hub-pb .hg-forlater-item .hg-forlater-actions{display:flex!important;flex-wrap:wrap!important;max-width:100%!important;min-width:0!important;overflow:visible!important}' +
+      '.hub-pb .hg-forlater-item .hg-forlater-actions .hg-button,.hub-pb .hg-forlater-item .hg-forlater-actions .hg-post-link,.hub-pb .hg-forlater-item .hg-forlater-actions button,.hub-pb .hg-forlater-item .hg-forlater-actions a{flex:0 1 auto!important;max-width:100%!important}' +
+      '.hub-pb section.hub-approved.is-hub-drop,.hub-pb section.hub-approved.plan-over{outline:2px solid #22c55e;outline-offset:-2px}' +
       '.hub-dp-now{font-size:10px;font-weight:800;letter-spacing:.06em;padding:2px 6px;border-radius:6px;background:#22c55e;color:#06210f}';
     MINE_CSS += APPR_CSS;
     MINE_CSS += CAL_CSS;
