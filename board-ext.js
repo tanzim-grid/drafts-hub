@@ -1,5 +1,5 @@
 /* Drafts Hub board extras for direct board links: DoT cards, + Add more slots, DoT self-rating, Approved bar, 7-day tabs, undo, cloud sync.
-   Version a2e5572aa5 built 2026-12-06 02:43Z from the hub source. No secrets in this file: the cloud client config
+   Version 474f3aee5f built 2026-12-06 04:40Z from the hub source. No secrets in this file: the cloud client config
    is read from the board page itself at runtime. If this file fails to load or throws, the board works exactly as before. */
 (function () {
   try {
@@ -9,7 +9,7 @@
     if (!id) return;
     try { if (window.top !== window && /^\/drafts-hub(\/|$)/.test(window.top.location.pathname)) return; } catch (eTop) {}   // inside the hub: the hub applies the same extras itself
     try { if (window.top !== window && /hub-snap/.test(location.hash)) return; } catch (eSnap) {}   // hidden snapshot frame used by the Approved bar: stay out of it
-    window.__hubExtLoaded = id; window.__hubExtVersion = 'a2e5572aa5';
+    window.__hubExtLoaded = id; window.__hubExtVersion = '474f3aee5f';
     window.__HUB_EXT_BOARD__ = id;
     window.__HUB_EXT_CSS__ = ".hub-drag-layer{ position:fixed;inset:0;z-index:40; cursor:grabbing; background:transparent; } .hub-drag-ghost{ position:fixed;z-index:50;pointer-events:none; width:min(320px,70vw); max-height:140px;overflow:hidden; padding:10px 12px; border-radius:12px; background:#1a1d24ee; color:#f0f2f6; border:1px solid rgba(255,255,255,.14); box-shadow:0 16px 40px #00000066; font:600 12.5px/1.4 Inter,ui-sans-serif,system-ui,sans-serif; opacity:.96; } .hub-drag-ghost small{display:block;color:#8e98aa;font-weight:560;margin-bottom:4px} .hub-edge{ position:fixed;top:0;bottom:0;width:60px;z-index:45; pointer-events:none;opacity:0;transition:opacity .18s ease; display:flex;align-items:center;justify-content:center; } .hub-edge.is-armed{opacity:1} .hub-edge-left{left:0;background:linear-gradient(to right, color-mix(in srgb, var(--hub-focus) 38%, transparent), transparent)} .hub-edge-right{right:0;background:linear-gradient(to left, color-mix(in srgb, var(--hub-focus) 38%, transparent), transparent)} .hub-edge-arrow{ width:32px;height:32px;border-radius:999px; display:flex;align-items:center;justify-content:center; background:color-mix(in srgb, var(--hub-focus) 88%, #111); color:#082026;font:700 22px/1 Inter,ui-sans-serif,system-ui,sans-serif; box-shadow:0 6px 18px #00000055; } .hub-toast{ position:fixed;left:50%;bottom:24px;transform:translateX(-50%); z-index:60;display:none;align-items:center;gap:10px; max-width:min(520px,calc(100vw - 24px)); padding:10px 12px 10px 14px;border-radius:12px; background:#1a1d24f2;color:#f0f2f6; border:1px solid rgba(255,255,255,.12); box-shadow:0 12px 32px #00000066; font:600 13px/1.35 Inter,ui-sans-serif,system-ui,sans-serif; } .hub-toast.is-on{display:flex} .hub-toast button{ appearance:none;border:0;background:var(--hub-focus);color:#082026; font:700 12px/1 Inter,ui-sans-serif,system-ui,sans-serif; padding:6px 10px;border-radius:8px;cursor:pointer;white-space:nowrap; } body.hub-dragging{cursor:grabbing} body.hub-dragging .hub-dock{z-index:46} body.hub-dragging .hub-frame{pointer-events:none} .hub-move-popover{ position:fixed; z-index:80; min-width:180px; max-width:min(260px,calc(100vw - 16px)); padding:4px; border-radius:10px; background:var(--hub-sel-bg,#1a1d24f5); color:var(--hub-sel-color,#f0f2f6); border:1px solid var(--hub-pill-border-color,rgba(255,255,255,.14)); box-shadow:0 16px 36px #00000059, var(--hub-pill-shadow,none); font:600 13px/1.3 Inter,ui-sans-serif,system-ui,sans-serif; } .hub-move-popover[hidden]{display:none !important} .hub-move-popover button{ display:block;width:100%;text-align:left; appearance:none;border:0;background:transparent; color:inherit;font:inherit;padding:8px 10px;border-radius:7px;cursor:pointer; } .hub-move-popover button:hover:not(:disabled), .hub-move-popover button:focus-visible:not(:disabled){background:var(--hub-tab-hover-bg,rgba(255,255,255,.1));outline:none} .hub-move-popover button:disabled{opacity:.42;cursor:default}";
   } catch (e0) { return; }
@@ -812,7 +812,7 @@
       applyMoves(boardId);
     }
     function boardQuoteUrl(doc, boardId, slotKey, slot) {
-      if (boardId !== 'siam' && boardId !== 'noman') return '';
+      if (boardId === 'linkedin') return '';
       var re = /^https:\/\/(x|twitter)\.com\/[A-Za-z0-9_]{1,15}\/status\/\d+\/?$/;
       if (slot) { var l = String(slot.link || '').trim(); return re.test(l) ? l : ''; }
       try {
@@ -821,6 +821,35 @@
       } catch (e) { return ''; }
     }
     function quotedText(t, url, on) { return on && url ? String(t || '').replace(/\s+$/, '') + '\n\n' + url : String(t || ''); }
+    function xPostHref(text) { return 'https://x.com/intent/post?text=' + encodeURIComponent(text || ''); }
+    function fbBag(doc, b, day) {
+      try {
+        var pre = NAT_PRE[b] || FB_PRE[b];
+        if (!pre || !doc || !doc.defaultView) return {};
+        return JSON.parse(doc.defaultView.localStorage.getItem(pre + 'feedback-' + day) || '{}') || {};
+      } catch (e) { return {}; }
+    }
+    function itemQuote(doc, b, it) {
+      var url = '', on = false, slotKey = it && (it.slot || String(it.cid || '').split('-')[0]);
+      if (doc) url = boardQuoteUrl(doc, b, slotKey, null) || '';
+      if (it && it.kind === 'mine') {
+        var m = it.bucket ? mineFind(readMineStore(), it.bucket, it.mid) : null;
+        on = !!(m && m.flags && m.flags.q);
+      } else if (it && it.kind === 'uslot') {
+        var sls = (readSlotsStore().slots[b + '::' + it.day] || []).filter(function (x) { return x && x.id === it.sid && !x.deleted; })[0];
+        on = !!(sls && sls.flags && sls.flags[it.key] && sls.flags[it.key].q);
+      } else if (it && doc) {
+        var bag = fbBag(doc, b, it.day);
+        on = !!(bag[it.cid] && bag[it.cid].quote);
+        if (it.open) {
+          var card = null;
+          try { card = doc.querySelector('.hg-card[data-card-id="' + it.cid + '"]:not(.hub-dot-card)'); } catch (e) {}
+          var qb = card && card.querySelector('.hg-quote-toggle');
+          if (qb) on = qb.getAttribute('aria-checked') === 'true';
+        }
+      }
+      return { on: !!(on && url), url: url };
+    }
 
     function addMineCard(boardId, slotEl, slotIdx) {
       var doc = iframeDoc(frames[boardId]);
@@ -1515,6 +1544,7 @@
           });
         });
       });
+      out.forEach(function (it) { var q = itemQuote(doc, b, it); it.quote = q.on; it.quoteUrl = q.url; });
       out.sort(function (a, c) { return (c.day < a.day ? -1 : c.day > a.day ? 1 : 0) || String(a.slot).localeCompare(String(c.slot), undefined, { numeric: true }) || String(a.cid).localeCompare(String(c.cid)); });
       return out;
     }
@@ -1737,8 +1767,11 @@
         var cp = mkEl(doc, 'button', 'hg-button hg-copy-button', 'Copy'); cp.type = 'button';
         cp.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); copyTextToClipboard(doc, it.text); cp.textContent = 'Copied'; setTimeout(function () { cp.textContent = 'Copy'; }, 1400); });
         acts.appendChild(cp);
-        var pl = mkEl(doc, 'a', 'hg-post-link', b === 'linkedin' ? 'Post on LinkedIn' : 'Post on X');
-        pl.target = '_blank'; pl.rel = 'noopener noreferrer'; pl.href = uslotPostHref(b, it.text);
+        var q = itemQuote(doc, b, it), body = quotedText(it.text, q.url, q.on);
+        var pl = mkEl(doc, 'a', 'hg-post-link', b === 'linkedin' ? 'Post on LinkedIn' : (q.on ? 'Quote on X' : 'Post on X'));
+        pl.target = '_blank'; pl.rel = 'noopener noreferrer';
+        pl.href = b === 'linkedin' ? uslotPostHref(b, it.text) : xPostHref(body);
+        if (q.on && q.url) pl.title = 'Quoting ' + q.url.replace(/^https:\/\//, '');
         acts.appendChild(pl);
       }
       det.appendChild(acts);
@@ -1923,7 +1956,7 @@
       doc.__hubApprKeys = items.map(function (x) { return x.day + ':' + x.cid; });
       var pbSch = pbScheduled(doc, b);
       items = items.filter(function (x) { return !pbSch[x.day + ':' + x.cid]; });
-      var sig = items.map(function (x) { return x.b + x.day + x.cid + (x.text ? x.text.length : 0) + (x.post || '').length + (x.open ? 1 : 0); }).join(',');
+      var sig = items.map(function (x) { return x.b + x.day + x.cid + (x.text ? x.text.length : 0) + (x.post || '').length + (x.open ? 1 : 0) + (x.quote ? 'Q' : ''); }).join(',');
       var open = true;
       if (!sec) {
         sec = mkEl(doc, 'section', 'hg-forlater hub-approved');
@@ -4914,6 +4947,7 @@ function fbRenderMd(model) {
           post.href = href;
           post.target = '_blank';
           post.rel = 'noopener noreferrer';
+          if (boardId !== 'linkedin') post.textContent = move.quote && move.quoteUrl ? 'Quote on X' : 'Post on X';
         } else {
           post.style.display = 'none';
         }
@@ -5010,7 +5044,7 @@ function fbRenderMd(model) {
         a.href = href;
         a.target = '_blank';
         a.rel = 'noopener noreferrer';
-        a.textContent = boardId === 'linkedin' ? 'Open link' : 'Post on X';
+        a.textContent = boardId === 'linkedin' ? 'Open link' : (move.quote && move.quoteUrl ? 'Quote on X' : 'Post on X');
         acts.appendChild(a);
       }
       var copy = doc.createElement('button');
@@ -5210,6 +5244,11 @@ function fbRenderMd(model) {
       doc.addEventListener('click', rxTap, true);
       doc.addEventListener('click', function (e) { onBoardUndoClick(id, e); }, true);
       doc.addEventListener('click', function (e) { onNativeApproveClick(id, e); }, true);
+      doc.addEventListener('click', function (e) {
+        var t = e.target, qb = t && t.closest ? t.closest('.hg-quote-toggle') : null;
+        if (!qb || qb.closest('.hub-dot-card, .hub-approved')) return;
+        setTimeout(function () { try { applyApproved(id); } catch (x) {} }, 250);
+      }, true);
       doc.addEventListener('pointerdown', function (e) {
         if (e.button != null && e.button !== 0) return;
         var t = e.target;
