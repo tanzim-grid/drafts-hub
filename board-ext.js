@@ -1,5 +1,5 @@
 /* Drafts Hub board extras for direct board links: DoT cards, + Add more slots, DoT self-rating, Approved bar, 7-day tabs, undo, cloud sync.
-   Version a2e5572aa5 built 2026-12-05 06:11Z from the hub source. No secrets in this file: the cloud client config
+   Version a2e5572aa5 built 2026-12-06 02:43Z from the hub source. No secrets in this file: the cloud client config
    is read from the board page itself at runtime. If this file fails to load or throws, the board works exactly as before. */
 (function () {
   try {
