@@ -1,5 +1,5 @@
 /* Drafts Hub board extras for direct board links: DoT cards, + Add more slots, DoT self-rating, Approved bar, 7-day tabs, undo, cloud sync.
-   Version 551fdda3a9 built 2026-12-07 02:30Z from the hub source. No secrets in this file: the cloud client config
+   Version de727cc301 built 2026-12-23 03:09Z from the hub source. No secrets in this file: the cloud client config
    is read from the board page itself at runtime. If this file fails to load or throws, the board works exactly as before. */
 (function () {
   try {
@@ -9,7 +9,7 @@
     if (!id) return;
     try { if (window.top !== window && /^\/drafts-hub(\/|$)/.test(window.top.location.pathname)) return; } catch (eTop) {}   // inside the hub: the hub applies the same extras itself
     try { if (window.top !== window && /hub-snap/.test(location.hash)) return; } catch (eSnap) {}   // hidden snapshot frame used by the Approved bar: stay out of it
-    window.__hubExtLoaded = id; window.__hubExtVersion = '551fdda3a9';
+    window.__hubExtLoaded = id; window.__hubExtVersion = 'de727cc301';
     window.__HUB_EXT_BOARD__ = id;
     window.__HUB_EXT_CSS__ = ".hub-drag-layer{ position:fixed;inset:0;z-index:40; cursor:grabbing; background:transparent; } .hub-drag-ghost{ position:fixed;z-index:50;pointer-events:none; width:min(320px,70vw); max-height:140px;overflow:hidden; padding:10px 12px; border-radius:12px; background:#1a1d24ee; color:#f0f2f6; border:1px solid rgba(255,255,255,.14); box-shadow:0 16px 40px #00000066; font:600 12.5px/1.4 Inter,ui-sans-serif,system-ui,sans-serif; opacity:.96; } .hub-drag-ghost small{display:block;color:#8e98aa;font-weight:560;margin-bottom:4px} .hub-edge{ position:fixed;top:0;bottom:0;width:60px;z-index:45; pointer-events:none;opacity:0;transition:opacity .18s ease; display:flex;align-items:center;justify-content:center; } .hub-edge.is-armed{opacity:1} .hub-edge-left{left:0;background:linear-gradient(to right, color-mix(in srgb, var(--hub-focus) 38%, transparent), transparent)} .hub-edge-right{right:0;background:linear-gradient(to left, color-mix(in srgb, var(--hub-focus) 38%, transparent), transparent)} .hub-edge-arrow{ width:32px;height:32px;border-radius:999px; display:flex;align-items:center;justify-content:center; background:color-mix(in srgb, var(--hub-focus) 88%, #111); color:#082026;font:700 22px/1 Inter,ui-sans-serif,system-ui,sans-serif; box-shadow:0 6px 18px #00000055; } .hub-toast{ position:fixed;left:50%;bottom:24px;transform:translateX(-50%); z-index:60;display:none;align-items:center;gap:10px; max-width:min(520px,calc(100vw - 24px)); padding:10px 12px 10px 14px;border-radius:12px; background:#1a1d24f2;color:#f0f2f6; border:1px solid rgba(255,255,255,.12); box-shadow:0 12px 32px #00000066; font:600 13px/1.35 Inter,ui-sans-serif,system-ui,sans-serif; } .hub-toast.is-on{display:flex} .hub-toast button{ appearance:none;border:0;background:var(--hub-focus);color:#082026; font:700 12px/1 Inter,ui-sans-serif,system-ui,sans-serif; padding:6px 10px;border-radius:8px;cursor:pointer;white-space:nowrap; } body.hub-dragging{cursor:grabbing} body.hub-dragging .hub-dock{z-index:46} body.hub-dragging .hub-frame{pointer-events:none} .hub-move-popover{ position:fixed; z-index:80; min-width:180px; max-width:min(260px,calc(100vw - 16px)); padding:4px; border-radius:10px; background:var(--hub-sel-bg,#1a1d24f5); color:var(--hub-sel-color,#f0f2f6); border:1px solid var(--hub-pill-border-color,rgba(255,255,255,.14)); box-shadow:0 16px 36px #00000059, var(--hub-pill-shadow,none); font:600 13px/1.3 Inter,ui-sans-serif,system-ui,sans-serif; } .hub-move-popover[hidden]{display:none !important} .hub-move-popover button{ display:block;width:100%;text-align:left; appearance:none;border:0;background:transparent; color:inherit;font:inherit;padding:8px 10px;border-radius:7px;cursor:pointer; } .hub-move-popover button:hover:not(:disabled), .hub-move-popover button:focus-visible:not(:disabled){background:var(--hub-tab-hover-bg,rgba(255,255,255,.1));outline:none} .hub-move-popover button:disabled{opacity:.42;cursor:default}";
   } catch (e0) { return; }
@@ -5794,6 +5794,89 @@ function fbRenderMd(model) {
       }
       shell();
     }
+
+
+    /* ---------- Blank-board rescue (Dec 23) ----------
+       Every board loads React + ReactDOM from unpkg.com with parser-blocking <script> tags. When unpkg fails
+       (network hiccup, blocked CDN, offline cache miss) the board's app script dies with "React is not defined"
+       and #root stays empty: the hub tabs and the board's "Synced" pill show, the board area stays blank.
+       Fix: keep React 18.3.1 UMD copies on the hub itself. When a decrypted board has an empty #root and no
+       React, inject the local copies and run the board's app script again, wrapped in a function (the failed
+       run already declared its top-level const names, so a plain re-run would throw "already been declared").
+       Runs in the hub for every tab iframe, and through board-ext.js on direct board links. */
+    var REACT_BASE = 'https://tanzim-grid.github.io/drafts-hub/';
+    var reactText = {};
+    var rescueState = typeof WeakMap === 'function' ? new WeakMap() : null;
+    function reactLib(name) {
+      if (reactText[name]) return reactText[name];
+      reactText[name] = fetch(REACT_BASE + name, { cache: 'force-cache' }).then(function (r) {
+        if (!r.ok) throw new Error('react copy ' + r.status);
+        return r.text();
+      }).then(function (t) {
+        if (t.indexOf('React') === -1 || t.length < 5000) throw new Error('react copy invalid');
+        return t;
+      }).catch(function (e) { delete reactText[name]; throw e; });
+      return reactText[name];
+    }
+    function runInline(doc, code) {
+      var s = doc.createElement('script');
+      s.textContent = code;
+      (doc.body || doc.head || doc.documentElement).appendChild(s);
+      s.remove();
+    }
+    function boardAppScripts(doc) {
+      return Array.prototype.filter.call(doc.scripts, function (s) {
+        if (s.src) return false;
+        var t = s.getAttribute('type');
+        if (t && !/^(text|application)\/javascript$/i.test(t)) return false;   // skip text/plain templates (Siam private UI)
+        return /^\s*(\/\*[\s\S]*?\*\/\s*)?const\s*\{\s*useState\b/.test(s.textContent || '');
+      });
+    }
+    function rescueDoc(doc, win) {
+      try {
+        if (!doc || !win || !doc.body || doc.URL === 'about:blank') return;
+        if (doc.readyState !== 'complete') return;
+        var root = doc.getElementById('root');
+        if (!root || root.childNodes.length) return;                 // rendered, or not a board page
+        if (doc.querySelector('input[type="password"]')) return;      // still on a password gate
+        var missingReact = typeof win.React === 'undefined' || typeof win.ReactDOM === 'undefined';
+        if (!missingReact) return;
+        var apps = boardAppScripts(doc);
+        if (!apps.length) return;                                     // app script not in the page yet (still syncing/decrypting)
+        if (rescueState) {
+          var st = rescueState.get(doc);
+          if (st && (st.busy || st.tries >= 3)) return;
+          rescueState.set(doc, { busy: true, tries: (st ? st.tries : 0) + 1 });
+        } else if (doc.documentElement.getAttribute('data-hub-react-rescue')) return;
+        doc.documentElement.setAttribute('data-hub-react-rescue', '1');
+        Promise.all([
+          typeof win.React === 'undefined' ? reactLib('react.production.min.js') : null,
+          typeof win.ReactDOM === 'undefined' ? reactLib('react-dom.production.min.js') : null
+        ]).then(function (libs) {
+          if (root.childNodes.length) return;
+          if (libs[0] && typeof win.React === 'undefined') runInline(doc, libs[0]);
+          if (libs[1] && typeof win.ReactDOM === 'undefined') runInline(doc, libs[1]);
+          if (typeof win.React === 'undefined' || typeof win.ReactDOM === 'undefined') return;
+          boardAppScripts(doc).forEach(function (s) {
+            if (s.getAttribute('data-hub-react-rerun')) return;
+            s.setAttribute('data-hub-react-rerun', '1');
+            runInline(doc, '(function(){\n' + s.textContent + '\n})();');
+          });
+          try { console.info('Drafts Hub: board React loaded from the hub copy (unpkg failed).'); } catch (e) {}
+        }).catch(function () {}).then(function () {
+          if (rescueState) { var s2 = rescueState.get(doc) || { tries: 1 }; rescueState.set(doc, { busy: false, tries: s2.tries }); }
+        });
+      } catch (e) {}
+    }
+    function rescueAll() {
+      if (EXT) { rescueDoc(document, window); return; }
+      tabIds().forEach(function (id) {
+        if (!loaded[id]) return;
+        rescueDoc(iframeDoc(frames[id]), iframeWin(frames[id]));
+      });
+    }
+    setInterval(rescueAll, 1000);
+    window.addEventListener('load', rescueAll);
 
     if (EXT) {
       try { extBoot(); } catch (eExt) {}
