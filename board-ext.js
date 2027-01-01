@@ -1,5 +1,5 @@
 /* Drafts Hub board extras for direct board links: DoT cards, + Add more slots, DoT self-rating, Approved bar, 7-day tabs, undo, cloud sync.
-   Version 02fd4b2e44 built 2026-12-31 05:29Z from the hub source. No secrets in this file: the cloud client config
+   Version 4cd098e84a built 2027-01-01 08:24Z from the hub source. No secrets in this file: the cloud client config
    is read from the board page itself at runtime. If this file fails to load or throws, the board works exactly as before. */
 (function () {
   try {
@@ -9,7 +9,7 @@
     if (!id) return;
     try { if (window.top !== window && /^\/drafts-hub(\/|$)/.test(window.top.location.pathname)) return; } catch (eTop) {}   // inside the hub: the hub applies the same extras itself
     try { if (window.top !== window && /hub-snap/.test(location.hash)) return; } catch (eSnap) {}   // hidden snapshot frame used by the Approved bar: stay out of it
-    window.__hubExtLoaded = id; window.__hubExtVersion = '02fd4b2e44';
+    window.__hubExtLoaded = id; window.__hubExtVersion = '4cd098e84a';
     window.__HUB_EXT_BOARD__ = id;
     window.__HUB_EXT_CSS__ = ".hub-drag-layer{ position:fixed;inset:0;z-index:40; cursor:grabbing; background:transparent; } .hub-drag-ghost{ position:fixed;z-index:50;pointer-events:none; width:min(320px,70vw); max-height:140px;overflow:hidden; padding:10px 12px; border-radius:12px; background:#1a1d24ee; color:#f0f2f6; border:1px solid rgba(255,255,255,.14); box-shadow:0 16px 40px #00000066; font:600 12.5px/1.4 Inter,ui-sans-serif,system-ui,sans-serif; opacity:.96; } .hub-drag-ghost small{display:block;color:#8e98aa;font-weight:560;margin-bottom:4px} .hub-edge{ position:fixed;top:0;bottom:0;width:60px;z-index:45; pointer-events:none;opacity:0;transition:opacity .18s ease; display:flex;align-items:center;justify-content:center; } .hub-edge.is-armed{opacity:1} .hub-edge-left{left:0;background:linear-gradient(to right, color-mix(in srgb, var(--hub-focus) 38%, transparent), transparent)} .hub-edge-right{right:0;background:linear-gradient(to left, color-mix(in srgb, var(--hub-focus) 38%, transparent), transparent)} .hub-edge-arrow{ width:32px;height:32px;border-radius:999px; display:flex;align-items:center;justify-content:center; background:color-mix(in srgb, var(--hub-focus) 88%, #111); color:#082026;font:700 22px/1 Inter,ui-sans-serif,system-ui,sans-serif; box-shadow:0 6px 18px #00000055; } .hub-toast{ position:fixed;left:50%;bottom:24px;transform:translateX(-50%); z-index:60;display:none;align-items:center;gap:10px; max-width:min(520px,calc(100vw - 24px)); padding:10px 12px 10px 14px;border-radius:12px; background:#1a1d24f2;color:#f0f2f6; border:1px solid rgba(255,255,255,.12); box-shadow:0 12px 32px #00000066; font:600 13px/1.35 Inter,ui-sans-serif,system-ui,sans-serif; } .hub-toast.is-on{display:flex} .hub-toast button{ appearance:none;border:0;background:var(--hub-focus);color:#082026; font:700 12px/1 Inter,ui-sans-serif,system-ui,sans-serif; padding:6px 10px;border-radius:8px;cursor:pointer;white-space:nowrap; } body.hub-dragging{cursor:grabbing} body.hub-dragging .hub-dock{z-index:46} body.hub-dragging .hub-frame{pointer-events:none} .hub-move-popover{ position:fixed; z-index:80; min-width:180px; max-width:min(260px,calc(100vw - 16px)); padding:4px; border-radius:10px; background:var(--hub-sel-bg,#1a1d24f5); color:var(--hub-sel-color,#f0f2f6); border:1px solid var(--hub-pill-border-color,rgba(255,255,255,.14)); box-shadow:0 16px 36px #00000059, var(--hub-pill-shadow,none); font:600 13px/1.3 Inter,ui-sans-serif,system-ui,sans-serif; } .hub-move-popover[hidden]{display:none !important} .hub-move-popover button{ display:block;width:100%;text-align:left; appearance:none;border:0;background:transparent; color:inherit;font:inherit;padding:8px 10px;border-radius:7px;cursor:pointer; } .hub-move-popover button:hover:not(:disabled), .hub-move-popover button:focus-visible:not(:disabled){background:var(--hub-tab-hover-bg,rgba(255,255,255,.1));outline:none} .hub-move-popover button:disabled{opacity:.42;cursor:default}";
   } catch (e0) { return; }
@@ -2487,7 +2487,21 @@
         return pre + sort + '.filter((r) => type === "All"';
       });
       src = src.replace(/const ipMoved\s*=\s*!seoView\s*&&\s*IP_MOVED\.has\(r\.Slot\s*\|\|\s*""\)/g, 'const ipMoved = false');
-      src = src.replace(new RegExp('!isDone\\s*&&\\s*(' + E + '\\("div",\\s*null,\\s*r\\.Feedback)', 'g'), '$1');
+      if (/\bconst toggleDone\b/.test(src) && src.indexOf('hub-rated-header') < 0) {
+        src = src.replace(/(React\.createElement\(\s*"div",\s*\{\s*className:\s*"hg-slot-header"\s*)\}/, function (m, start) {
+          return start + ', "data-rated-collapse": isDone ? "hub-rated-header" : undefined, title: isDone ? "Click to expand this slot\'s drafts" : undefined, style: isDone ? { cursor: "pointer" } : undefined, onClick: function (e) { if (!isDone) return; var t = e.target; if (!t || !e.currentTarget.contains(t)) return; if (t.closest && t.closest("button, a, input, textarea, select, [role=radio], [role=button], [data-ctx-wrap]")) return; toggleDone(slot); } }';
+        });
+      }
+
+      // Context previews and Copy image select the same current image.
+      src = src.replace(/React\.createElement\(\s*XPostCard,\s*\{\s*post:\s*cx\.post\s*,/g, function () {
+        return 'React.createElement(XPostCard, { post: (function (__c) { var __p = __c.post; var __gallery = Array.isArray(__c.imgs) && __c.imgs.length > 0; if (!__c.img && !__gallery) return __p; return Object.assign({}, __p || {}, { photo: __c.img ? String(__c.img) : "" }); })(cx),';
+      });
+      if (src.indexOf('hub-context-fallback-image') < 0) {
+        src = src.replace(/cx\.img\s*&&\s*(?:\/\* @__PURE__ \*\/\s*)?React\.createElement\("button",\s*\{\s*type:\s*"button",\s*className:\s*"hg-button hg-copy-image",\s*style:\s*\{\s*marginTop:\s*8,\s*marginRight:\s*8\s*\}/g, function (m) {
+          return '!hasPost && cx.img && !(Array.isArray(cx.imgs) && cx.imgs.some(function (__m) { return __m && __m.src === cx.img; })) ? React.createElement("img", { className: "xc-photo", "data-hub-image": "hub-context-fallback-image", src: cx.img, alt: cx.imgName || "Preview", loading: "lazy" }) : null, ' + m;
+        });
+      }
       src = src.replace(/if\s*\(\s*fb\[c\.id\]\?\.needsWork(?:\s*&&\s*!ghost)?\s*\)\s*return/g, 'if (false) return');
       src = src.replace(/if\s*\(\s*ghost\s*\|\|\s*slotFullyParked\s*&&\s*!revealSlotHidden\s*\)\s*return null;/g, 'if (ghost) return null;');
       src = src.replace(/\bslotFullyParked\s*&&\s*!revealSlotHidden\s*\?/g, 'false ?');
@@ -2506,6 +2520,12 @@
         src = src.replace(/,\s*renderSlotList\(false\)/g, ',(boardView !== "seo" ? renderSlotList(false) : null)');
         src = src.replace(/(,\s*)renderSlotList\(true\)/g, '$1(boardView === "seo" ? renderSlotList(true) : null)');
       }
+      // Rating collapses the slot in place. Reopening keeps the existing rating.
+      src = src.replace(new RegExp(E + '\\("div",\\s*null,\\s*r\\.Feedback', 'g'), function (m, offset, whole) {
+        var before = whole.slice(Math.max(0, offset - 100), offset);
+        if (/!\s*isDone\s*&&\s*(?:\/\* hub-rated-collapse \*\/\s*)?$/.test(before)) return m;
+        return '!isDone && /* hub-rated-collapse */ ' + m;
+      });
       return src;
     }
 
@@ -2534,6 +2554,271 @@
       return src.slice(start, end + 2);
     }
 
+    /* ---- Jan 1: shared, content-versioned image URLs for display, copy and download ---- */
+    function hubImageInstall(w, seed) {
+      var doc = w && w.document;
+      if (!doc || !w.location) return null;
+      var existing = w.__hubImages;
+      if (existing && existing.doc === doc) {
+        if (seed) existing.seed(seed);
+        existing.refresh(false);
+        return existing;
+      }
+      var repos = ['draft-posts', 'siam-drafts-app', 'noman-drafts', 'masum-linkedin-drafts'];
+      var own = String(w.location.pathname || '').split('/')[1];
+      if (repos.indexOf(own) < 0) return null;
+      var embedded = doc.getElementById('hub-image-data');
+      var data = {};
+      try { if (embedded) data = JSON.parse(embedded.textContent || '{}') || {}; } catch (e) {}
+      var maps = {};
+      function copyMap(src) {
+        var out = Object.create(null);
+        if (src) Object.keys(src).forEach(function (k) { out[k] = src[k]; });
+        return out;
+      }
+      Object.keys(data.boards || {}).forEach(function (r) { maps[r] = copyMap(data.boards[r]); });
+      if (!maps[own]) maps[own] = Object.create(null);
+      var nativeFetch = w.fetch.bind(w);
+      var lastRefresh = 0, pending = null, ready = null;
+      var ext = /\.(?:png|jpe?g|webp|gif|svg|avif|bmp)$/i;
+
+      function url(value) {
+        if (typeof value !== 'string' || !value || /^(?:data:|blob:|javascript:|#)/i.test(value)) return value;
+        if (!/\.(?:png|jpe?g|webp|gif|svg|avif|bmp)(?:[?#]|$)/i.test(value)) return value;
+        try {
+          var u = new w.URL(value, doc.baseURI || w.location.href);
+          if (u.origin !== w.location.origin && u.hostname !== 'tanzim-grid.github.io') return value;
+          var parts = u.pathname.split('/');
+          var repo = parts[1];
+          if (repos.indexOf(repo) < 0) return value;
+          var path = decodeURIComponent(parts.slice(2).join('/'));
+          var map = maps[repo];
+          var hash = map && map[path];
+          if (!hash) return value;
+          if (u.searchParams.get('v') === hash) return value;
+          u.searchParams.set('v', hash);
+          return u.href;
+        } catch (e) { return value; }
+      }
+      function srcset(value) {
+        if (typeof value !== 'string' || /^\s*data:/i.test(value)) return value;
+        return value.split(/,(?=\s|$)|,(?=https?:\/\/|\/|\.?\/|[^\s,]+\.(?:png|jpe?g|webp))/i).map(function (part) {
+          var m = /^(\s*)(\S+)([\s\S]*)$/.exec(part);
+          return m ? m[1] + url(m[2]) + m[3] : part;
+        }).join(',');
+      }
+
+      var imageDesc = w.HTMLImageElement && Object.getOwnPropertyDescriptor(w.HTMLImageElement.prototype, 'src');
+      var anchorDesc = w.HTMLAnchorElement && Object.getOwnPropertyDescriptor(w.HTMLAnchorElement.prototype, 'href');
+      function setDescriptor(proto, prop, fn) {
+        if (!proto) return;
+        var d = Object.getOwnPropertyDescriptor(proto, prop);
+        if (!d || !d.set || !d.configurable) return;
+        Object.defineProperty(proto, prop, {
+          configurable: true, enumerable: d.enumerable, get: d.get,
+          set: function (v) { d.set.call(this, typeof v === 'string' ? fn(v) : v); }
+        });
+      }
+      setDescriptor(w.HTMLImageElement && w.HTMLImageElement.prototype, 'src', url);
+      setDescriptor(w.HTMLImageElement && w.HTMLImageElement.prototype, 'srcset', srcset);
+      setDescriptor(w.HTMLAnchorElement && w.HTMLAnchorElement.prototype, 'href', url);
+
+      var nativeSet = w.Element.prototype.setAttribute;
+      w.Element.prototype.setAttribute = function (name, value) {
+        var tag = this.tagName;
+        if ((tag === 'IMG' || tag === 'A' || tag === 'SOURCE') && typeof value === 'string') {
+          var n = String(name).toLowerCase();
+          if ((tag === 'IMG' && n === 'src') || (tag === 'A' && n === 'href')) value = url(value);
+          else if ((tag === 'IMG' || tag === 'SOURCE') && n === 'srcset') value = srcset(value);
+        }
+        return nativeSet.call(this, name, value);
+      };
+
+      function scanNode(el) {
+        if (!el || el.nodeType !== 1) return;
+        var attr = el.tagName === 'IMG' ? 'src' : el.tagName === 'A' ? 'href' : '';
+        if (attr && el.hasAttribute(attr)) {
+          var old = el.getAttribute(attr), next = url(old);
+          if (old !== next) nativeSet.call(el, attr, next);
+        }
+        if ((el.tagName === 'IMG' || el.tagName === 'SOURCE') && el.hasAttribute('srcset')) {
+          var os = el.getAttribute('srcset'), ns = srcset(os);
+          if (os !== ns) nativeSet.call(el, 'srcset', ns);
+        }
+      }
+      function scan(root) {
+        root = root || doc;
+        if (root.nodeType === 1) scanNode(root);
+        if (root.querySelectorAll) Array.prototype.forEach.call(root.querySelectorAll('img, source[srcset], a[href]'), scanNode);
+      }
+
+      function wrapReact() {
+        var R = w.React;
+        if (!R || !R.createElement || R.createElement.__hubImages) return;
+        var orig = R.createElement;
+        function wrapped(type, props) {
+          var args = Array.prototype.slice.call(arguments);
+          if (props && (type === 'img' || type === 'a' || type === 'source')) {
+            var changed = null;
+            var attr = type === 'a' ? 'href' : type === 'img' ? 'src' : '';
+            if (attr && typeof props[attr] === 'string') {
+              var next = url(props[attr]);
+              if (next !== props[attr]) { changed = Object.assign({}, props); changed[attr] = next; }
+            }
+            if (typeof props.srcset === 'string' || typeof props.srcSet === 'string') {
+              var key = typeof props.srcSet === 'string' ? 'srcSet' : 'srcset';
+              var ns = srcset(props[key]);
+              if (ns !== props[key]) { changed = changed || Object.assign({}, props); changed[key] = ns; }
+            }
+            if (changed) args[1] = changed;
+          }
+          return orig.apply(this, args);
+        }
+        wrapped.__hubImages = true;
+        try { R.createElement = wrapped; } catch (e) {}
+      }
+      wrapReact();
+
+      function isImageRequest(value) {
+        try {
+          var u = new w.URL(value, doc.baseURI || w.location.href);
+          if (!ext.test(u.pathname)) return false;
+          return (u.origin === w.location.origin || u.hostname === 'tanzim-grid.github.io') && repos.indexOf(u.pathname.split('/')[1]) >= 0;
+        } catch (e) { return false; }
+      }
+      w.fetch = function (input, init) {
+        var request = w.Request && input instanceof w.Request;
+        var value = request ? input.url : typeof input === 'string' ? input : (w.URL && input instanceof w.URL ? input.href : '');
+        var method = String((init && init.method) || (request && input.method) || 'GET').toUpperCase();
+        if (!value || method !== 'GET' || !isImageRequest(value)) return nativeFetch(input, init);
+        var run = function () {
+          var next = url(value);
+          if (next === value) {
+            try {
+              var resolved = new w.URL(value, doc.baseURI || w.location.href);
+              var repo = resolved.pathname.split('/')[1];
+              var p = decodeURIComponent(resolved.pathname.split('/').slice(2).join('/'));
+              if (!(maps[repo] && maps[repo][p])) return nativeFetch(input, init);
+            } catch (e) { return nativeFetch(input, init); }
+          }
+          var opts = Object.assign({}, init || {});
+          if (!opts.cache || opts.cache === 'force-cache') opts.cache = 'default';
+          return nativeFetch(request ? new w.Request(next, input) : next, opts);
+        };
+        refresh(false);
+        return pending ? pending.then(run, run) : run();
+      };
+      var nativeOpen = w.open;
+      if (nativeOpen) w.open = function (value) {
+        var args = Array.prototype.slice.call(arguments);
+        if (typeof value === 'string') args[0] = url(value);
+        return nativeOpen.apply(w, args);
+      };
+
+      function clearCaches() {
+        try {
+          w.eval('(function(){if(typeof IMG_CACHE!=="undefined"){Object.keys(IMG_CACHE).forEach(function(k){delete IMG_CACHE[k];});}if(typeof IMG_READY!=="undefined"){Object.keys(IMG_READY).forEach(function(k){delete IMG_READY[k];});}})()');
+        } catch (e) {}
+      }
+      function merge(incoming, replace) {
+        if (!incoming) return;
+        var changed = false;
+        Object.keys(incoming).forEach(function (repo) {
+          if (repos.indexOf(repo) < 0 || !incoming[repo]) return;
+          var before = maps[repo] || Object.create(null);
+          var after = replace ? copyMap(incoming[repo]) : copyMap(before);
+          if (!replace) Object.keys(incoming[repo]).forEach(function (k) { after[k] = incoming[repo][k]; });
+          var keys = Object.keys(before).concat(Object.keys(after));
+          if (keys.some(function (k) { return before[k] !== after[k]; })) changed = true;
+          maps[repo] = after;
+        });
+        if (changed) { clearCaches(); scan(doc); }
+      }
+
+      function refresh(force) {
+        if (pending) return pending;
+        var now = Date.now();
+        if (!force && lastRefresh && now - lastRefresh < 30000) return ready;
+        lastRefresh = now;
+        var list = [];
+        list.push(own);
+        var controller = w.AbortController ? new w.AbortController() : null;
+        var timer = controller ? w.setTimeout(function () { controller.abort(); }, 4000) : 0;
+        pending = Promise.all(list.map(function (repo) {
+          var options = { cache: 'no-store', signal: controller ? controller.signal : undefined };
+          // Hugeicons updates its own manifest even when only images are published.
+          if (repo === 'draft-posts') {
+            var address = w.location.origin + '/' + repo + '/image-versions.json?check=' + now;
+            return nativeFetch(address, options).then(function (r) {
+              if (!r.ok) return null;
+              return r.json();
+            }).then(function (j) {
+              if (j && j.version === 1 && j.images) {
+                var update = {}; update[repo] = j.images; merge(update, true);
+              }
+            }).catch(function () {});
+          }
+          var ownManifest = !!data.sidecar;
+          var address2 = ownManifest ? w.location.origin + '/' + repo + '/image-versions.json?check=' + now : 'https://tanzim-grid.github.io/drafts-hub/image-versions.json?check=' + now;
+          return nativeFetch(address2, options).then(function (r) {
+            if (!r.ok) return null;
+            return r.json();
+          }).then(function (j) {
+            if (ownManifest && j && j.version === 1 && j.images) {
+              var ownUpdate = {}; ownUpdate[repo] = j.images; merge(ownUpdate, true);
+            } else if (j && j.version === 1 && j.boards) {
+              var update = {}; update[repo] = j.boards[repo] || {}; merge(update, true);
+            }
+          }).catch(function () {});
+        })).then(function () {
+          if (timer) w.clearTimeout(timer);
+          pending = null;
+        });
+        ready = pending;
+        return pending;
+      }
+
+      var api = {
+        doc: doc, url: url,
+        seed: function (s) {
+          if (!s) return;
+          // A hub snapshot fills gaps only; the board and its published manifest take precedence.
+          Object.keys(s).forEach(function (repo) {
+            if (repos.indexOf(repo) < 0) return;
+            if (!maps[repo]) maps[repo] = Object.create(null);
+            Object.keys(s[repo] || {}).forEach(function (k) {
+              if (!maps[repo][k]) maps[repo][k] = s[repo][k];
+            });
+          });
+          wrapReact();
+        },
+        refresh: function (force) { wrapReact(); return refresh(force); },
+        scan: scan
+      };
+      w.__hubImages = api;
+      if (seed) api.seed(seed);
+
+      var observer = new w.MutationObserver(function (records) {
+        for (var i = 0; i < records.length; i++) {
+          var r = records[i];
+          if (r.type === 'attributes') scanNode(r.target);
+          else for (var j = 0; j < r.addedNodes.length; j++) {
+            var n = r.addedNodes[j];
+            if (n.nodeType === 1) scan(n);
+          }
+        }
+      });
+      observer.observe(doc.documentElement || doc, { childList: true, subtree: true, attributes: true, attributeFilter: ['src', 'srcset', 'href'] });
+      doc.addEventListener('DOMContentLoaded', function () { wrapReact(); scan(doc); });
+      w.addEventListener('focus', function () { refresh(false); });
+      doc.addEventListener('visibilitychange', function () { if (!doc.hidden) refresh(false); });
+      // Older boards may already have cached unversioned image bytes before the hub loads.
+      if (!embedded) clearCaches();
+      refresh(true);
+      scan(doc);
+      return api;
+    }
+
     function fixedUpgrade(doc) {
       if (doc.__hubFixedUpgrade) return;
       var w = doc.defaultView, root = doc.getElementById('root');
@@ -2543,7 +2828,7 @@
       doc.__hubFixedUpgrade = true;
       if (!sc) return;
       var src = sc.textContent;
-      if (src.indexOf('/* hub-fixed-view-v1 */') >= 0) { root.setAttribute('data-fixed-view', 'built'); return; }
+      if (src.indexOf('/* hub-image-rating-v2 */') >= 0) { root.setAttribute('data-fixed-view', 'built'); return; }
       try {
         var app = fixedExtract(src, 'App'), ip = fixedExtract(src, 'IconPreviews');
         if (!app) return;
@@ -2584,6 +2869,7 @@
     }
 
     var FIXED_CSS = [
+      '#root .hg-app .hg-slot:has(> .hg-slot-header[data-rated-collapse]) > .hub-dot-grid,#root .hg-app .hg-slot:has(> .hg-slot-header[data-rated-collapse]) .hub-dot-card,#root .hg-app .hg-slot:has(> .hg-slot-header[data-rated-collapse]) .hub-add-tile{display:none!important}',
       '#root .hg-app .hg-slot .hg-card:is([data-hg-later],[data-later],[data-hub-moved]):not(:has(.hg-card-editor)) :is(.hg-card-text,.hg-card-footer){display:block!important}',
       '#root .hg-app .hg-slot .hg-card:is([data-hg-later],[data-later],[data-hub-moved]) .hg-card-footer{display:flex!important}',
       '#root .hg-app .hg-slot .hg-card:is([data-hg-later],[data-later],[data-hub-moved]) .hg-card-editor{display:block!important}',
@@ -2611,6 +2897,11 @@
 
     function applyFixedView(b) {
       var doc = iframeDoc(frames[b]); if (!doc || !doc.body) return;
+      try {
+        if (doc.getElementById('root') && (doc.querySelector('.hg-app') || doc.getElementById('hub-image-data'))) {
+          hubImageInstall(doc.defaultView, typeof window !== 'undefined' ? window.__hubImageSeed : null);
+        }
+      } catch (eImages) { try { console.warn('Board image versions:', eImages && eImages.message); } catch (e) {} }
       fixedUpgrade(doc);
       if (!doc.querySelector('.hg-app')) return;
       var st = doc.getElementById('drafts-hub-fixed-view');
